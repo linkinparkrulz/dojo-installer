@@ -16,11 +16,13 @@ DOJO_HOME="/opt/dojo"
 DOJO_DIR="$DOJO_HOME/samourai-dojo"
 DOJO_STAGING_DIR="$DOJO_HOME/new"
 MY_DOJO_DIR="$DOJO_DIR/docker/my-dojo"
+INSTRUCTIONS_FILE="$DOJO_HOME/instructions.txt"
 
 declare -A settings=(
   [network]="mainnet"
   [dbcache]=$(get_recommended_dbcache)
   [explorer]="btc-rpc-explorer"
+  [electrum_address]=""
   [payment_code]=""
 )
 
@@ -38,6 +40,15 @@ function set_explorer() {
 
 function get_explorer() {
   echo "${settings[explorer]}"
+}
+
+# Address of this machine in which Fulcrum accepts connections, or empty to only use Tor
+function set_electrum_address() {
+  settings[electrum_address]="$1"
+}
+
+function get_electrum_address() {
+  echo "${settings[electrum_address]}"
 }
 
 function set_dbcache() {
@@ -107,6 +118,11 @@ function write_config_files() {
     mempool) explorer_type="mempool_space" ;;
   esac
 
+  local electrum_external="off"
+  local electrum_address
+  electrum_address=$(get_electrum_address)
+  [ -z "$electrum_address" ] || electrum_external="on"
+
   set_conf "$conf_dir/docker-common.conf" COMMON_BTC_NETWORK "$(get_network)" &&
     set_conf "$conf_dir/docker-bitcoind.conf" BITCOIND_RPC_USER dojorpc &&
     set_conf_password "$conf_dir/docker-bitcoind.conf" BITCOIND_RPC_PASSWORD &&
@@ -122,6 +138,8 @@ function write_config_files() {
     set_conf "$conf_dir/docker-indexer.conf" INDEXER_INSTALL on &&
     set_conf "$conf_dir/docker-indexer.conf" INDEXER_TYPE fulcrum &&
     set_conf "$conf_dir/docker-indexer.conf" INDEXER_BATCH_SUPPORT active &&
+    set_conf "$conf_dir/docker-indexer.conf" INDEXER_EXTERNAL "$electrum_external" &&
+    set_conf "$conf_dir/docker-indexer.conf" INDEXER_EXTERNAL_IP "${electrum_address:-127.0.0.1}" &&
     set_conf "$conf_dir/docker-explorer.conf" EXPLORER_INSTALL "$explorer_install" &&
     set_conf "$conf_dir/docker-explorer.conf" EXPLORER_TYPE "$explorer_type" &&
     set_conf_password "$conf_dir/docker-explorer.conf" MEMPOOL_MYSQL_PASS

@@ -26,6 +26,7 @@ jobs:
           - runner: ubuntu-22.04
             explorer: mempool
           - runner: ubuntu-24.04
+            electrum: network
           - runner: ubuntu-24.04-arm
     name: ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
@@ -34,6 +35,7 @@ jobs:
       BUILDKIT_PROGRESS: plain
       TEST_DRIVE: /srv/dojo
       TEST_EXPLORER: ${{ matrix.explorer }}
+      TEST_ELECTRUM: ${{ matrix.electrum }}
     steps:
       - uses: actions/checkout@v4
 

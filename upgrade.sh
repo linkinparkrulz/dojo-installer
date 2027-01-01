@@ -160,7 +160,7 @@ function restore_images() {
 function forget_images() {
   local name
   for name in "${kept_images[@]}"; do
-    docker rmi "$name-installed" >/dev/null
+    docker rmi "$name-installed" >/dev/null 2>&1 # Dojo may have already deleted it after upgrading
   done
   kept_images=()
 }

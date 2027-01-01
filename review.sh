@@ -12,6 +12,8 @@ source "network.sh"
 source "explorer.sh"
 source "settings.sh"
 source "dependencies.sh"
+source "dojo-files.sh"
+source "upgrade.sh"
 
 function confirm_installation() {
   local payment_code
@@ -33,41 +35,6 @@ function confirm_installation() {
   msg=$(printf "%s" "${msg_array[@]}")
 
   confirmbox "Confirm Installation" "$msg"
-}
-
-# Return whether Docker contains data (e.g. blockchain, database) from a Dojo installation
-function is_dojo_installed() {
-  docker volume ls --format '{{.Name}}' | grep -q '^my-dojo_data-'
-}
-
-# Dojo's build verifies Bitcoin Core's signatures with the latest version of its builders' keys, and fails if any of them
-# is missing. That happens when a builder changes their key after the release, so use the keys from a fixed commit instead.
-# All the signatures are still verified. This commit has the keys for Bitcoin Core 32.1, used by Dojo 1.30.0.
-BITCOIN_BUILDER_KEYS_COMMIT="66a61b7eea6236fd3d38ee76cde3216771c8233c"
-BITCOIN_DOCKERFILE="docker/my-dojo/bitcoin/Dockerfile"
-
-function pin_bitcoin_builder_keys() {
-  local file="samourai-dojo/$BITCOIN_DOCKERFILE"
-
-  sed -i \
-    -e "s|/guix.sigs/archive/refs/heads/main.tar.gz|/guix.sigs/archive/$BITCOIN_BUILDER_KEYS_COMMIT.tar.gz|" \
-    -e "s|guix.sigs-main/|guix.sigs-$BITCOIN_BUILDER_KEYS_COMMIT/|" "$file"
-
-  [ "$(grep -c "$BITCOIN_BUILDER_KEYS_COMMIT" "$file")" -eq 2 ]
-}
-
-# Get the version of Dojo which the installer was made for
-function download_dojo() {
-  echo "Downloading Dojo v$DOJO_VERSION..."
-
-  # Undo the change made by a previous attempt, as it could prevent the update
-  if [ -e samourai-dojo/.git ]; then
-    git -C samourai-dojo checkout --quiet -- "$BITCOIN_DOCKERFILE" || return 1
-  fi
-
-  git submodule update --init samourai-dojo &&
-    grep -qx "DOJO_VERSION_TAG=$DOJO_VERSION" "$MY_DOJO_DIR/.env" &&
-    pin_bitcoin_builder_keys
 }
 
 # Run Dojo's own install command
@@ -116,7 +83,7 @@ function show_next_steps() {
   echo "  grep NODE_ADMIN_KEY $MY_DOJO_DIR/conf/docker-node.conf"
   echo
   echo "Keep this directory, as it contains the configuration and passwords of your Dojo:"
-  echo "  $PWD"
+  echo "  $DOJO_HOME"
   echo
   echo "To manage Dojo:"
   echo "  cd $MY_DOJO_DIR"
@@ -137,11 +104,13 @@ function install_dojo() {
   check_dependencies || return 1
 
   if is_dojo_installed; then
-    msgbox "Dojo Already Installed" "Data from an existing Dojo was found in Docker.\n\nThe installer won't touch it, as reinstalling could delete the blockchain and database.\n\nTo start, stop or upgrade it, use the dojo.sh script in its docker/my-dojo directory."
+    confirmbox "Dojo Already Installed" "Data from an existing Dojo was found in Docker, so it can't be installed again.\n\nDo you want to upgrade it instead?" && upgrade_dojo
     return 1
   fi
 
+  create_dojo_home || installation_failed "couldn't create $DOJO_HOME"
   download_dojo || installation_failed "couldn't download Dojo (the installer itself must be downloaded with git clone)"
+  deploy_dojo || installation_failed "couldn't move Dojo to $DOJO_DIR"
   write_config_files || installation_failed "couldn't write the config files"
 
   msgbox "Starting Installation" "Dojo will now be built and started.\n\nThis can take a while, and a lot of messages will be displayed.\n\nPlease wait until the installer says that it's finished."

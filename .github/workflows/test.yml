@@ -111,3 +111,46 @@ jobs:
       - name: Show logs
         if: failure()
         run: docker exec machine /home/satoshi/dojo-installer/tests/logs.sh
+
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 1.28.2
+          - version: 1.29.3
+            explorer: mempool
+    name: upgrade-from-${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      BUILDKIT_PROGRESS: plain
+      TEST_EXPLORER: ${{ matrix.explorer }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install an old version of Dojo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y expect
+          tests/old-dojo.sh ${{ matrix.version }} ~/old-dojo
+
+      - name: Fail to build the new version
+        run: |
+          docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort > ~/before/containers
+          tests/upgrade.exp fail
+          docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort | diff ~/before/containers -
+          echo "OK: the installed Dojo wasn't changed"
+
+      - name: Upgrade Dojo
+        run: tests/upgrade.exp
+
+      - name: Check Dojo
+        run: tests/check.sh
+
+      - name: Check that the data and settings were kept
+        run: tests/upgraded.sh ${{ matrix.version }} ~/old-dojo
+
+      - name: Show logs
+        if: failure()
+        run: sudo tests/logs.sh

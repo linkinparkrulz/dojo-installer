@@ -9,6 +9,7 @@ source "settings.sh"
 source "prompt.sh"
 source "main-menu.sh"
 source "review.sh"
+source "upgrade.sh"
 source "welcome.sh"
 source "paynym.sh"
 source "express-install.sh"
@@ -26,12 +27,6 @@ function check_environment() {
       exit 1
     fi
   fi
-
-  # dojo.sh doesn't quote its paths
-  if [[ "$PWD" =~ [[:space:]] ]]; then
-    echo "The installer can't be in a directory with spaces in its path: $PWD" >&2
-    exit 1
-  fi
 }
 
 function main() {
@@ -40,6 +35,12 @@ function main() {
 
   show_splash
   welcome_dialog
+
+  if is_dojo_installed; then
+    upgrade_dojo
+    main_menu
+  fi
+
   setup_paynym_payment_code
 
   if express_install && confirm_installation; then

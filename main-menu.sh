@@ -8,6 +8,7 @@ GUARD_MAINMENU_INCLUDED=1
 
 source "prompt.sh"
 source "review.sh"
+source "upgrade.sh"
 source "dbcache.sh"
 source "network.sh"
 source "explorer.sh"
@@ -23,7 +24,8 @@ function main_menu() {
     "4 Block Explorer" "  Choose block explorer"
     "5 PayNym" "  Use your PayNym to log in to the Maintenance Tool"
     "6 Install" "  Review settings and install"
-    "7 Exit" "  Exit the installer"
+    "7 Upgrade" "  Upgrade an existing Dojo"
+    "8 Exit" "  Exit the installer"
   )
 
   while true; do
@@ -50,6 +52,9 @@ function main_menu() {
       confirm_installation && install_dojo
       ;;
     7)
+      menu_upgrade
+      ;;
+    8)
       confirmbox "Exit" "Do you really want to exit the installer?" && exit
       ;;
     *)

@@ -1,0 +1,8 @@
+#! /usr/bin/env bash
+
+# Used by upgrade.exp to simulate a failed build
+if [[ "$1" = "compose" && " $* " = *" build "* ]]; then
+  echo "Simulated build failure" >&2
+  exit 1
+fi
+PATH="${PATH#*broken-build:}" exec docker "$@"

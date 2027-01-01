@@ -20,9 +20,11 @@ function check_environment() {
   fi
 
   if ! is_installed whiptail; then
-    echo "The installer requires whiptail, but whiptail was not found" >&2
-    echo "Install it with your package manager (the package is called newt on Fedora/RHEL, libnewt on Arch)" >&2
-    exit 1
+    echo "The installer requires whiptail, which will be installed now"
+    if ! { run_as_root apt-get update && run_as_root apt-get install -y whiptail; }; then
+      echo "whiptail couldn't be installed" >&2
+      exit 1
+    fi
   fi
 
   # dojo.sh doesn't quote its paths

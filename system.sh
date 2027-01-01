@@ -26,3 +26,11 @@ function is_installed() {
   local program="$1"
   command -v "$program" >/dev/null
 }
+
+function run_as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}

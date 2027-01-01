@@ -33,6 +33,17 @@ function generate_pass() {
   echo "$pass"
 }
 
+# Return the recommended dbcache (MiB) for this system: about a quarter of its memory, from 512 to 8192.
+# The exact fraction is a bit bigger, as the system reports less memory than its nominal size.
+function get_recommended_dbcache() {
+  local limit=$(($(get_system_memory) * 2 / 7))
+  local dbcache=512
+  while [ "$dbcache" -lt 8192 ] && [ $((dbcache * 2)) -le "$limit" ]; do
+    dbcache=$((dbcache * 2))
+  done
+  echo "$dbcache"
+}
+
 # Calculate height of box based on the number of lines in the message
 function calc_box_height() {
   # local message=${1:-""}

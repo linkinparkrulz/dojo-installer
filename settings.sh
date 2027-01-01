@@ -14,7 +14,7 @@ MY_DOJO_DIR="$PWD/samourai-dojo/docker/my-dojo"
 
 declare -A settings=(
   [network]="mainnet"
-  [dbcache]=1024
+  [dbcache]=$(get_recommended_dbcache)
   [explorer]="btc-rpc-explorer"
   [payment_code]=""
 )

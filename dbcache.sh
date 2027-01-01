@@ -15,12 +15,7 @@ function menu_dbcache() {
   
   local msg="Current dbcache: ${current_dbcache} MiB\n\n"
   msg+="Select dbcache size (in MiB):\n\n"
-  msg+="Recommendations:\n"
-  msg+="• 512 MiB: Minimum for basic usage\n"
-  msg+="• 1024 MiB: Good for most users (default)\n"
-  msg+="• 2048 MiB: Better performance\n"
-  msg+="• 4096 MiB: High performance systems\n"
-  msg+="• 8192 MiB: Maximum performance\n\n"
+  msg+="This system has $(get_system_memory) MiB of RAM. The recommended dbcache is $(get_recommended_dbcache) MiB.\n\n"
   msg+="Note: More dbcache uses more RAM but speeds up initial sync."
 
   local choice

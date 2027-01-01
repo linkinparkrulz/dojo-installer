@@ -41,10 +41,11 @@ function has_onion_address() { docker exec tor cat /var/lib/tor/hsv3dojo/hostnam
 function has_maintenance_tool() { docker exec nginx wget -q -O - http://127.0.0.1/admin/ 2>/dev/null | grep -qi '<html'; }
 function accepts_admin_key() { login "$(get_conf docker-node.conf NODE_ADMIN_KEY)" | grep -q access_token; }
 function rejects_default_key() { ! login myAdminKey | grep -q access_token; }
+# mempool_db_init is the only container which is expected to finish
 function is_everything_running() {
   local containers
-  containers=$(docker ps --all --format '{{.Names}} {{.State}}')
-  [ "$(wc -l <<<"$containers")" -ge 8 ] && ! grep -qv ' running$' <<<"$containers"
+  containers=$(docker ps --all --format '{{.Names}} {{.Status}}' | grep -v '^mempool_db_init Exited (0)')
+  [ "$(wc -l <<<"$containers")" -ge 8 ] && ! grep -qv '^[a-z_]* Up ' <<<"$containers"
 }
 
 check "bitcoind is running on testnet" is_testnet

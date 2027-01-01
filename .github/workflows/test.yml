@@ -11,38 +11,101 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -x -e SC1091,SC2317 install.sh tests/check.sh
+      - run: shellcheck -x -e SC1091,SC2317 install.sh tests/*.sh
 
-  install:
+  ubuntu:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            explorer: mempool
+          - runner: ubuntu-24.04
+          - runner: ubuntu-24.04-arm
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      BUILDKIT_PROGRESS: plain
+      TEST_DRIVE: /mnt/dojo
+      TEST_EXPLORER: ${{ matrix.explorer }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Remove the programs which the installer has to install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y expect
+          sudo apt-get purge -y whiptail 'docker-*' containerd.io
+          sudo rm -rf /var/lib/docker /etc/docker /usr/libexec/docker /usr/local/lib/docker /etc/apt/sources.list.d/docker* ~/.docker
+          hash -r
+          ! command -v docker
+
+      - name: Create a drive
+        run: |
+          sudo truncate -s 150G /drive.img
+          sudo mkfs.ext4 -q /drive.img
+          sudo mkdir -p "$TEST_DRIVE"
+          echo "/drive.img $TEST_DRIVE ext4 loop,nofail 0 2" | sudo tee -a /etc/fstab
+          sudo systemctl daemon-reload
+          sudo mount "$TEST_DRIVE"
+
+      - name: Install Dojo on testnet
+        run: tests/install.exp
+
+      - name: Check Dojo
+        run: tests/check.sh
+
+      - name: Restart with and without the drive
+        run: tests/drive.sh /drive.img
+
+      - name: Check Dojo after the restart
+        run: tests/check.sh
+
+      - name: Show logs
+        if: failure()
+        run: sudo tests/logs.sh
+
+  debian:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [12, 13]
+    name: debian-${{ matrix.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
-      - name: Remove Docker, to let the installer install it
+      - name: Start a Debian machine with a regular user
         run: |
-          sudo apt-get update
-          sudo apt-get install -y expect whiptail
-          sudo apt-get purge -y 'docker-*' containerd.io
-          sudo rm -rf /var/lib/docker /usr/libexec/docker /usr/local/lib/docker /etc/apt/sources.list.d/docker* ~/.docker
-          hash -r
-          ! command -v docker
+          docker build -t machine - <<'DOCKERFILE'
+          FROM debian:${{ matrix.version }}
+          RUN apt-get update && apt-get install -y systemd systemd-sysv dbus sudo git expect iptables procps
+          RUN useradd --create-home --shell /bin/bash satoshi && echo 'satoshi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/satoshi
+          CMD ["/sbin/init"]
+          DOCKERFILE
+          docker run --detach --name machine --privileged --tmpfs /run --tmpfs /run/lock \
+            --volume /var/lib/docker --volume /var/lib/containerd machine
+          docker cp . machine:/home/satoshi/dojo-installer
+          docker exec machine chown -R satoshi: /home/satoshi/dojo-installer
+          sleep 5
 
       - name: Install Dojo on testnet
-        run: tests/install.exp
-        env:
-          BUILDKIT_PROGRESS: plain
+        run: |
+          function install() {
+            docker exec --tty --user satoshi --env BUILDKIT_PROGRESS=plain machine /home/satoshi/dojo-installer/tests/install.exp
+          }
+
+          # The first run installs Docker and adds the user to its group, which needs a new session
+          result=0
+          install || result=$?
+          [ "$result" -eq 3 ]
+          install
 
       - name: Check Dojo
-        run: tests/check.sh
+        run: docker exec --user satoshi machine /home/satoshi/dojo-installer/tests/check.sh
 
       - name: Show logs
         if: failure()
-        run: |
-          df -h /
-          docker ps --all || true
-          for container in $(docker ps --all --format '{{.Names}}'); do
-            echo "::group::$container"
-            docker logs --tail 60 "$container" 2>&1
-            echo "::endgroup::"
-          done
+        run: docker exec machine /home/satoshi/dojo-installer/tests/logs.sh

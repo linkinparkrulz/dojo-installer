@@ -27,7 +27,7 @@ function generate_pass() {
 
   if [ ${#pass} -ne "$length" ]; then
     echo "Something wrong happened - password expected to have $length chars" >&2
-    exit 1
+    return 1
   fi
 
   echo "$pass"

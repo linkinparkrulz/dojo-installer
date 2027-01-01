@@ -7,6 +7,7 @@ fi
 GUARD_PAYNYM_INCLUDED=1
 
 source "prompt.sh"
+source "settings.sh"
 
 # Function to validate Paynym format
 function validate_paynym() {
@@ -30,119 +31,57 @@ function validate_paynym() {
   return 0
 }
 
-# Function to fetch payment code from paynym.is
+# Function to fetch payment code from paynym.rs
 function fetch_payment_code() {
   local paynym="$1"
   local payment_code
 
   # Fetch the payment code from paynym.rs
-  payment_code=$(curl -s -X POST "https://paynym.rs/api/v1/nym/?compact=true" --header "Content-Type: application/json" --data "{\"nym\": \"+$paynym\"}" | \
+  payment_code=$(curl -s --max-time 30 -X POST "https://paynym.rs/api/v1/nym/?compact=true" --header "Content-Type: application/json" --data "{\"nym\": \"+$paynym\"}" | \
     sed -n 's/.*"code": *"\([^"]*\)".*/\1/p' | \
     head -n 1
   )
   
-  # Validate payment code format (should start with PM8T...)
-  if [[ -n "$payment_code" && "$payment_code" =~ ^PM8T ]]; then
-    echo "$payment_code"
-    return 0
-  else
-    return 1
-  fi
+  validate_payment_code "$payment_code" && echo "$payment_code"
 }
 
-# Function to update NODE_PAYMENT_CODE in config
-function update_payment_code() {
-  local payment_code="$1"
-  local config_file="samourai-dojo/docker/my-dojo/conf/docker-node.conf"
-  local config_dir=$(dirname "$config_file")
-  
-  # Create config directory if it doesn't exist
-  if [[ ! -d "$config_dir" ]]; then
-    mkdir -p "$config_dir"
-  fi
-  
-  # Create or update the configuration file
-  if [[ -f "$config_file" ]]; then
-    # Update the NODE_PAYMENT_CODE line if it exists
-    if grep -q "^NODE_PAYMENT_CODE=" "$config_file"; then
-      sed -i "s/^NODE_PAYMENT_CODE=.*/NODE_PAYMENT_CODE=$payment_code/" "$config_file"
-    else
-      # Add NODE_PAYMENT_CODE if it doesn't exist
-      echo "NODE_PAYMENT_CODE=$payment_code" >> "$config_file"
-    fi
-  else
-    # Create the file with the payment code
-    echo "NODE_PAYMENT_CODE=$payment_code" > "$config_file"
-  fi
-  
-  echo "Payment code updated in configuration file."
-  return 0
+# Check the format of a BIP47 payment code
+function validate_payment_code() {
+  [[ "$1" =~ ^PM8T[1-9A-HJ-NP-Za-km-z]{112}$ ]]
 }
 
-# Main function to setup Paynym payment code
+# Ask for a PayNym or payment code, which can then be used to log in to the Maintenance Tool.
+# Leaves the setting unchanged if the user skips it.
 function setup_paynym_payment_code() {
-  local paynym
+  local msg_array=(
+    "You can use your PayNym to log in to Dojo's Maintenance Tool, as an alternative to the admin key.\n\n"
+    "Enter your PayNym without the + sign (example: stickydrawing36), or your payment code (PM8T...).\n\n"
+    "A PayNym is looked up on paynym.rs, which will see your IP address. Nothing is sent if you enter a payment code.\n\n"
+    "Leave it empty to skip this step."
+  )
+
+  local msg
+  msg=$(printf "%s" "${msg_array[@]}")
+
+  local input
   local payment_code
-  local max_attempts=3
-  local attempt=1
-  
-  while [[ $attempt -le $max_attempts ]]; do
-    # Ask user for Paynym
-    paynym=$(inputbox "Paynym Setup" \
-      "Enter your Paynym handle (without the + sign):\n\nExample: stickydrawing36\n\nThis will be used to set your NODE_PAYMENT_CODE for admin authentication.\n\nAttempt $attempt of $max_attempts:")
-    
-    # Check if user cancelled
-    if [[ -z "$paynym" ]]; then
-      if confirmbox "Skip Paynym Setup" "Do you want to skip Paynym setup and continue?\n\nYou can always configure this later in the node configuration file." "No" "Yes"; then
-        return 0  # User chose to skip
-      else
-        continue  # User chose to try again
-      fi
-    fi
-    
-    # Validate Paynym format
-    if ! validate_paynym "$paynym"; then
-      msgbox "Invalid Paynym" "The Paynym '$paynym' is not valid.\n\nPaynyms should:\n• Be 3-30 characters long\n• Contain only lowercase letters and numbers\n• Have no spaces or special characters\n\nPlease try again."
-      ((attempt++))
+  while true; do
+    input=$(inputbox "PayNym Setup" "$msg" "$input")
+
+    if [ -z "$input" ]; then
+      return
+    elif validate_payment_code "$input"; then
+      payment_code="$input"
+    elif ! validate_paynym "$input"; then
+      msgbox "Invalid PayNym" "'$input' is not valid.\n\nPayNyms have 3 to 30 characters, and only contain lowercase letters and numbers.\n\nPayment codes start with PM8T and have 116 characters."
+      continue
+    elif ! payment_code=$(fetch_payment_code "$input"); then
+      msgbox "PayNym Not Found" "Could not get the payment code of +$input.\n\nPlease check the spelling and your internet connection. You can also enter your payment code instead."
       continue
     fi
-    
-    # Fetch payment code
-    payment_code=$(fetch_payment_code "$paynym")
-    
-    if [[ $? -eq 0 && -n "$payment_code" ]]; then
-      # Success! Update configuration
-      if update_payment_code "$payment_code"; then
-        msgbox "Success!" "Paynym setup completed successfully!\n\nPaynym: +$paynym\nPayment Code: $payment_code\n\nThe payment code has been saved to your node configuration."
-        return 0
-      else
-        msgbox "Configuration Error" "Failed to update the configuration file.\n\nPlease check file permissions and try again."
-        return 1
-      fi
-    else
-      msgbox "Paynym Not Found" "Could not find a valid payment code for '+$paynym'.\n\nPlease verify:\n• The Paynym handle is spelled correctly\n• The Paynym exists on paynym.rs\n• You have an internet connection\n\nTry again or check your Paynym handle."
-      ((attempt++))
-    fi
-  done
-  
-  # Max attempts reached
-  if confirmbox "Setup Failed" "Failed to set up Paynym after $max_attempts attempts.\n\nDo you want to:\n• Continue without Paynym setup (you can configure later)\n• Try again" "Continue" "Try Again"; then
-    return 0  # User chose to continue
-  else
-    setup_paynym_payment_code  # User chose to try again
-  fi
-}
 
-# Function to check if payment code is already configured
-function is_payment_code_configured() {
-  local config_file="samourai-dojo/docker/my-dojo/conf/docker-node.conf"
-  
-  if [[ -f "$config_file" ]]; then
-    local payment_code=$(grep "^NODE_PAYMENT_CODE=" "$config_file" | cut -d'=' -f2)
-    if [[ -n "$payment_code" && "$payment_code" != "" ]]; then
-      return 0  # Payment code is configured
-    fi
-  fi
-  
-  return 1  # Payment code is not configured
+    set_payment_code "$payment_code"
+    msgbox "PayNym Setup" "This payment code will be able to log in to the Maintenance Tool:\n\n$payment_code"
+    return
+  done
 }

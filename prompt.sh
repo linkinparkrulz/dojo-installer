@@ -63,12 +63,19 @@ function msgbox() {
   whiptail --title "$title" --msgbox "$message" "$height" "$width" 3>&1 1>&2 2>&3
 }
 
+# Ask a yes/no question. "Yes" is preselected, unless --default-no is the first argument.
 function confirmbox() {
+  local default_option=()
+  if [ "$1" = "--default-no" ]; then
+    default_option=("--defaultno")
+    shift
+  fi
+
   local title=${1:-""}
   local message=${2:-""}
   local height
   height=$(calc_box_height "$message")
   local width=80
 
-  whiptail --title "$title" --yesno "$message" "$height" "$width" 3>&1 1>&2 2>&3
+  whiptail --title "$title" "${default_option[@]}" --yesno "$message" "$height" "$width" 3>&1 1>&2 2>&3
 }

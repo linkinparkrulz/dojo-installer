@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+# Only test the latest version of each pull request
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-24.04
@@ -136,12 +141,14 @@ jobs:
           sudo apt-get install -y expect
           tests/old-dojo.sh ${{ matrix.version }} ~/old-dojo
 
-      - name: Fail to build the new version
+      - name: Fail before stopping Dojo
         run: |
           docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort > ~/before/containers
-          tests/upgrade.exp fail
-          docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort | diff ~/before/containers -
-          echo "OK: the installed Dojo wasn't changed"
+          for step in build images; do
+            tests/upgrade.exp $step
+            docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort | diff ~/before/containers -
+            echo "OK: Dojo wasn't changed after failing at: $step"
+          done
 
       - name: Upgrade Dojo
         run: tests/upgrade.exp

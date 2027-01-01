@@ -139,6 +139,21 @@ function build_dojo() (
   bash -c 'source ./dojo.sh version && docker_build'
 )
 
+# Make sure that the scripts which start the new containers can be run, before stopping the installed Dojo
+function check_images() (
+  cd "$DOJO_STAGING_DIR/docker/my-dojo" || exit 1
+
+  local images image
+  images=$(bash -c 'source ./dojo.sh version >/dev/null && eval "$docker_compose $(select_yaml_files) config --images"') || exit 1
+  images=$(grep -E '/dojo-(bitcoind|electrs|fulcrum|soroban|tor):' <<<"$images") || exit 1
+  for image in $images; do
+    if ! docker run --rm --network none --entrypoint test "$image" -x /restart.sh; then
+      echo "The containers of $image can't be started" >&2
+      exit 1
+    fi
+  done
+)
+
 function stop_dojo() (
   cd "$1" && ./dojo.sh stop
 )
@@ -236,6 +251,8 @@ function upgrade_dojo() {
 
   echo "Building Dojo v$DOJO_VERSION..."
   build_dojo || upgrade_cancelled "couldn't build the new version"
+
+  check_images || upgrade_cancelled "the new version can't be started"
 
   # From this point, the installed Dojo is changed
   stop_dojo "$directory" || upgrade_failed "couldn't stop Dojo" "$backup_dir"

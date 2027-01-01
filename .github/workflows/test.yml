@@ -30,6 +30,8 @@ jobs:
 
       - name: Install Dojo on testnet
         run: tests/install.exp
+        env:
+          BUILDKIT_PROGRESS: plain
 
       - name: Check Dojo
         run: tests/check.sh

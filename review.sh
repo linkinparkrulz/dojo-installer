@@ -40,10 +40,34 @@ function is_dojo_installed() {
   docker volume ls --format '{{.Name}}' | grep -q '^my-dojo_data-'
 }
 
+# Dojo's build verifies Bitcoin Core's signatures with the latest version of its builders' keys, and fails if any of them
+# is missing. That happens when a builder changes their key after the release, so use the keys from a fixed commit instead.
+# All the signatures are still verified. This commit has the keys for Bitcoin Core 32.1, used by Dojo 1.30.0.
+BITCOIN_BUILDER_KEYS_COMMIT="66a61b7eea6236fd3d38ee76cde3216771c8233c"
+BITCOIN_DOCKERFILE="docker/my-dojo/bitcoin/Dockerfile"
+
+function pin_bitcoin_builder_keys() {
+  local file="samourai-dojo/$BITCOIN_DOCKERFILE"
+
+  sed -i \
+    -e "s|/guix.sigs/archive/refs/heads/main.tar.gz|/guix.sigs/archive/$BITCOIN_BUILDER_KEYS_COMMIT.tar.gz|" \
+    -e "s|guix.sigs-main/|guix.sigs-$BITCOIN_BUILDER_KEYS_COMMIT/|" "$file"
+
+  [ "$(grep -c "$BITCOIN_BUILDER_KEYS_COMMIT" "$file")" -eq 2 ]
+}
+
 # Get the version of Dojo which the installer was made for
 function download_dojo() {
   echo "Downloading Dojo v$DOJO_VERSION..."
-  git submodule update --init samourai-dojo && grep -qx "DOJO_VERSION_TAG=$DOJO_VERSION" "$MY_DOJO_DIR/.env"
+
+  # Undo the change made by a previous attempt, as it could prevent the update
+  if [ -e samourai-dojo/.git ]; then
+    git -C samourai-dojo checkout --quiet -- "$BITCOIN_DOCKERFILE" || return 1
+  fi
+
+  git submodule update --init samourai-dojo &&
+    grep -qx "DOJO_VERSION_TAG=$DOJO_VERSION" "$MY_DOJO_DIR/.env" &&
+    pin_bitcoin_builder_keys
 }
 
 # Run Dojo's own install command

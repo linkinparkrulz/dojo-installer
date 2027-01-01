@@ -57,9 +57,16 @@ function reaches_fulcrum() {
 
   local image listener result=1
   image=$(docker inspect --format '{{.Config.Image}}' nginx)
-  listener=$(docker run --detach --network container:fulcrum --entrypoint nc "$image" -l -p 50002) || return 1
+  listener=$(docker run --detach --network container:fulcrum --entrypoint nc "$image" -lk -p 50002 -e true) || return 1
   sleep 2
-  can_connect "$1" && result=0
+  if [ "$(docker inspect --format '{{.State.Running}}' "$listener")" = "true" ]; then
+    can_connect "$1" && result=0
+  else
+    # A connection made from the container can be using it, as its own port is random. It changes after a restart.
+    echo "Port 50002 can't be used in Fulcrum's container, so it will be restarted: $(docker logs "$listener" 2>&1)"
+    docker run --rm --network container:fulcrum --entrypoint netstat "$image" -tan
+    docker restart fulcrum
+  fi
   docker rm --force "$listener" >/dev/null
   return "$result"
 }

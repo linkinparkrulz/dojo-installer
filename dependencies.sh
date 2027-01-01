@@ -10,6 +10,7 @@ source "system.sh"
 source "settings.sh"
 source "prompt.sh"
 source "storage.sh"
+source "requirements.sh"
 
 DOCKER_DOCS_URL="https://docs.docker.com/engine/install/"
 
@@ -108,7 +109,7 @@ function check_docker_access() {
 }
 
 function check_dependencies() {
-  install_dependencies && check_docker_access && choose_storage && check_disk_space
+  check_requirements && install_dependencies && check_docker_access && choose_storage && check_disk_space
 }
 
 function check_dependencies_dialog() {

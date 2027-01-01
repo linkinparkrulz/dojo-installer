@@ -14,6 +14,7 @@ source "settings.sh"
 source "dependencies.sh"
 source "dojo-files.sh"
 source "upgrade.sh"
+source "electrum.sh"
 
 function confirm_installation() {
   local payment_code
@@ -24,6 +25,7 @@ function confirm_installation() {
     "Dojo version: $DOJO_VERSION\n"
     "Network: $(get_network)\n"
     "Electrum Server: Fulcrum\n"
+    "Electrum Access: $(describe_electrum)\n"
     "Block Explorer: $(get_explorer)\n"
     "dbcache: $(get_dbcache) MiB\n"
     "PayNym payment code: ${payment_code:-none}\n"
@@ -70,7 +72,7 @@ function show_next_steps() {
   echo "Dojo is installed and running."
   echo
   echo "Bitcoin Core now has to download the blockchain, and Fulcrum has to index it."
-  echo "This can take several days. Dojo can't be used with a wallet until it's finished."
+  echo "This usually takes between 2 and 7 days. Dojo can't be used with a wallet until it's finished."
   echo
   echo "Maintenance Tool (open it with Tor Browser, don't share this address):"
   if [ -n "$onion_address" ]; then
@@ -78,17 +80,27 @@ function show_next_steps() {
   else
     echo "  Not available yet, run ./dojo.sh onion in a few minutes"
   fi
+  echo "  It doesn't work if the security level of Tor Browser is set to Safest."
   echo
   echo "To see the admin key, needed to log in to the Maintenance Tool:"
   echo "  grep NODE_ADMIN_KEY $MY_DOJO_DIR/conf/docker-node.conf"
   echo
+  echo "To pair your wallet, wait until everything is green in the Status page of the Maintenance Tool."
+  echo "Then, scan the QR code in its Pairing page with your wallet."
+  echo
+  if [ -n "$(get_electrum_address)" ]; then
+    echo "Other wallets, such as Sparrow, can connect to this Electrum server with SSL:"
+    echo "  $(get_electrum_address):50002"
+    echo
+  fi
   echo "Keep this directory, as it contains the configuration and passwords of your Dojo:"
   echo "  $DOJO_HOME"
   echo
   echo "To manage Dojo:"
   echo "  cd $MY_DOJO_DIR"
   echo "  ./dojo.sh logs bitcoind   # follow the blockchain download, Ctrl + C to exit"
-  echo "  ./dojo.sh stop"
+  echo "  ./dojo.sh onion           # show the addresses of Dojo, the block explorer and the Electrum server"
+  echo "  ./dojo.sh stop            # always do this before turning off the machine, to not damage the data"
   echo "  ./dojo.sh start"
 }
 
@@ -116,6 +128,9 @@ function install_dojo() {
   msgbox "Starting Installation" "Dojo will now be built and started.\n\nThis can take a while, and a lot of messages will be displayed.\n\nPlease wait until the installer says that it's finished."
   run_dojo_install || installation_failed "couldn't build or start Dojo"
 
-  show_next_steps
+  # Only for the user, as the addresses must not be shared
+  (umask 077 && show_next_steps | tee "$INSTRUCTIONS_FILE")
+  echo
+  echo "These instructions were saved in $INSTRUCTIONS_FILE"
   exit
 }

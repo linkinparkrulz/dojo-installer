@@ -306,6 +306,13 @@ function upgrade_dojo() {
     echo "The passwords were replaced, so you have to pair your wallets again. To see the new admin key:"
     echo "  grep NODE_ADMIN_KEY $MY_DOJO_DIR/conf/docker-node.conf"
   fi
+  if is_older "$version" 1.30.0 && [ "$(get_conf "$MY_DOJO_DIR/conf/docker-bitcoind.conf" BITCOIND_INSTALL)" = "on" ]; then
+    echo
+    echo "Optionally, you can reduce the disk space used by Bitcoin Core. This stops Dojo for a moment, and some"
+    echo "transactions may not be found until it's finished, which can take several hours:"
+    echo "  cd $MY_DOJO_DIR"
+    echo "  ./dojo.sh upgrade-txindex"
+  fi
   echo
   echo "The previous configuration and database were saved in:"
   echo "  $backup_dir"

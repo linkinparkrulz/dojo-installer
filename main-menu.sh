@@ -12,6 +12,7 @@ source "upgrade.sh"
 source "dbcache.sh"
 source "network.sh"
 source "explorer.sh"
+source "electrum.sh"
 source "paynym.sh"
 source "dependencies.sh"
 
@@ -22,10 +23,11 @@ function main_menu() {
     "2 Dependencies" "  Check if all dependencies are installed"
     "3 Settings" "  Adjust bitcoind settings"
     "4 Block Explorer" "  Choose block explorer"
-    "5 PayNym" "  Use your PayNym to log in to the Maintenance Tool"
-    "6 Install" "  Review settings and install"
-    "7 Upgrade" "  Upgrade an existing Dojo"
-    "8 Exit" "  Exit the installer"
+    "5 Electrum Server" "  Choose which wallets can connect to it"
+    "6 PayNym" "  Use your PayNym to log in to the Maintenance Tool"
+    "7 Install" "  Review settings and install"
+    "8 Upgrade" "  Upgrade an existing Dojo"
+    "9 Exit" "  Exit the installer"
   )
 
   while true; do
@@ -46,15 +48,18 @@ function main_menu() {
       read_explorer
       ;;
     5)
-      setup_paynym_payment_code
+      read_electrum
       ;;
     6)
-      confirm_installation && install_dojo
+      setup_paynym_payment_code
       ;;
     7)
-      menu_upgrade
+      confirm_installation && install_dojo
       ;;
     8)
+      menu_upgrade
+      ;;
+    9)
       confirmbox "Exit" "Do you really want to exit the installer?" && exit
       ;;
     *)

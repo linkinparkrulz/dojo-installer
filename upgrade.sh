@@ -135,6 +135,36 @@ function build_dojo() (
   bash -c 'source ./dojo.sh version && docker_build'
 )
 
+# Give a second name to the images of the installed Dojo, ending in "-installed".
+# Some parts have the same version in the new Dojo, so building it moves their names to the new images. These would then
+# be used the next time that the installed Dojo is started, and Docker can delete images which have no name.
+function keep_images() {
+  local containers id name
+  mapfile -t containers < <(docker ps -aq --filter label=com.docker.compose.project=my-dojo)
+  [ ${#containers[@]} -ne 0 ] || return 0
+
+  while read -r id name; do
+    docker tag "$id" "$name-installed" && kept_images+=("$name")
+  done < <(docker inspect --format '{{.Image}} {{.Config.Image}}' "${containers[@]}" | grep ' samouraiwallet/')
+}
+
+# Undo the changes of the build to the names of the images
+function restore_images() {
+  local name
+  for name in "${kept_images[@]}"; do
+    docker tag "$name-installed" "$name" || echo "Couldn't restore the image $name" >&2
+  done
+  forget_images
+}
+
+function forget_images() {
+  local name
+  for name in "${kept_images[@]}"; do
+    docker rmi "$name-installed" >/dev/null
+  done
+  kept_images=()
+}
+
 # Make sure that the scripts which start the new containers can be run, before stopping the installed Dojo
 function check_images() (
   cd "$DOJO_STAGING_DIR/docker/my-dojo" || exit 1
@@ -160,6 +190,8 @@ function run_dojo_upgrade() (
 
 # The installed Dojo hasn't been changed or stopped when this is used
 function upgrade_cancelled() {
+  trap - INT
+  restore_images
   echo >&2
   echo "Upgrade failed: $1" >&2
   echo "See the messages above for details. Your Dojo wasn't changed, and is still running if it was before." >&2
@@ -246,14 +278,18 @@ function upgrade_dojo() {
   fi
 
   echo "Building Dojo v$DOJO_VERSION..."
+  kept_images=()
+  keep_images
+  trap 'upgrade_cancelled "it was interrupted"' INT
   build_dojo || upgrade_cancelled "couldn't build the new version"
-
   check_images || upgrade_cancelled "the new version can't be started"
+  trap - INT
 
   # From this point, the installed Dojo is changed
   stop_dojo "$directory" || upgrade_failed "couldn't stop Dojo" "$backup_dir"
   deploy_dojo || upgrade_failed "couldn't move the new version to $DOJO_DIR" "$backup_dir"
   run_dojo_upgrade || upgrade_failed "couldn't start the new version" "$backup_dir"
+  forget_images
 
   echo
   echo "Dojo was upgraded to v$DOJO_VERSION and is running."

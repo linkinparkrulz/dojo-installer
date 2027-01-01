@@ -45,6 +45,7 @@ jobs:
       - name: Create a drive
         run: |
           cat /etc/fstab
+          getfacl -p /opt
           sudo truncate -s 150G /drive.img
           sudo mkfs.ext4 -q /drive.img
           sudo mkdir -p "$TEST_DRIVE"

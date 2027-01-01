@@ -24,6 +24,21 @@ function pin_bitcoin_builder_keys() {
   [ "$(grep -c "$BITCOIN_BUILDER_KEYS_COMMIT" "$file")" -eq 2 ]
 }
 
+# Remove the access control list (extra permissions) of a directory, which can be inherited from its parent directory.
+# Otherwise, Dojo's files would also inherit it, and Docker copies it to the images, where it replaces the permissions set
+# by the Dockerfiles. Dojo's containers can't start then, as their scripts aren't executable.
+function remove_acl() {
+  local directory="$1"
+  local permissions
+  permissions=$(ls -ld "$directory") || return 1
+  [[ "$permissions" =~ ^[^\ ]*\+ ]] || return 0
+
+  if ! is_installed setfacl; then
+    run_as_root apt-get update && run_as_root apt-get install -y acl || return 1
+  fi
+  setfacl --remove-all "$directory"
+}
+
 # Create the directory where Dojo is installed, owned by the current user
 function create_dojo_home() {
   if [ ! -d "$DOJO_HOME" ]; then
@@ -34,6 +49,7 @@ function create_dojo_home() {
     echo "$DOJO_HOME belongs to another user" >&2
     return 1
   fi
+  remove_acl "$DOJO_HOME" && chmod 755 "$DOJO_HOME" || return 1
   mkdir -p "$DOJO_HOME/backups" && chmod 700 "$DOJO_HOME/backups"
 }
 

@@ -6,10 +6,11 @@ cd /opt/dojo/samourai-dojo/docker/my-dojo || exit 1
 
 failures=0
 
-# Retry a check for up to 10 minutes, as the services need some time to start
+# Retry a check for up to the given minutes (10 by default), as the services need some time to start
 function check() {
   local description="$1"
-  for _ in {1..60}; do
+  local attempts=$((${3:-10} * 6))
+  for ((i = 0; i < attempts; i++)); do
     if "$2"; then
       echo "OK: $description"
       return
@@ -92,7 +93,9 @@ function is_everything_running() {
 check "bitcoind is running on testnet" is_testnet
 check "the onion address was created" has_onion_address
 check "bitcoind has peers" has_peers
-check "bitcoind is downloading blocks" has_blocks
+# It gets the block headers from one peer before the blocks. If it stalls, which can happen with Tor, bitcoind only uses
+# another one after about 17 minutes in testnet.
+check "bitcoind is downloading blocks" has_blocks 30
 check "the maintenance tool is served" has_maintenance_tool
 check "the generated admin key is accepted" accepts_admin_key
 check "the default admin key is rejected" rejects_default_key

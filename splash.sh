@@ -6,7 +6,7 @@ fi
 
 GUARD_SPLASH_INCLUDED=1
 
-source "prompt.sh"
+source "settings.sh"
 
 # Display Dojo splash screen with logo (whiptail version)
 function show_splash() {
@@ -26,15 +26,7 @@ function show_splash() {
                           OxXMMWKKXNMMWKKXWMMM:d                   
                           ;MM',kc'ddxMlc'dl,;dlX                   
                                 00d00KM0kdKOxkKOW                   
-                                      :MMMMMO"                      
-                                                                                                                                       
-                      
-  # Display splash screen using whiptail
-  if command -v whiptail >/dev/null 2>&1; then
-    whiptail --title "⛩️ DOJO INSTALLER v1.28.2 ⛩️" --msgbox "$splash_text" 25 80
-  else
-    # Fallback to terminal version if whiptail is not available
-    show_splash_terminal
-  fi
-}
+                                      :MMMMMO"
 
+  whiptail --title "DOJO INSTALLER v$DOJO_VERSION" --msgbox "$splash_text" 25 80
+}

@@ -47,15 +47,32 @@ function has_mempool() {
 }
 
 
-# Fulcrum only accepts connections after synchronizing, so this checks where its ports are available
+function can_connect() {
+  timeout 5 bash -c "</dev/tcp/$1/50002" 2>/dev/null
+}
+
+# Fulcrum only accepts connections after indexing the blockchain. Until then, listen to its port in its place.
+function reaches_fulcrum() {
+  can_connect "$1" && return 0
+
+  local image listener result=1
+  image=$(docker inspect --format '{{.Config.Image}}' nginx)
+  listener=$(docker run --detach --network container:fulcrum --entrypoint nc "$image" -l -p 50002) || return 1
+  sleep 2
+  can_connect "$1" && result=0
+  docker rm --force "$listener" >/dev/null
+  return "$result"
+}
+
+# Fulcrum's ports must only be available in the selected address
 function has_electrum_ports() {
   local address=""
   if [ "${TEST_ELECTRUM:-}" = "network" ]; then
     address=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
     [ -n "$address" ] || return 1
-    timeout 5 bash -c "</dev/tcp/$address/50002" || return 1
   fi
-  [ "$(docker port fulcrum | cut -d ' ' -f 3 | sort | xargs)" = "${address:+$address:50001 $address:50002}" ]
+  [ "$(docker port fulcrum | cut -d ' ' -f 3 | sort | xargs)" = "${address:+$address:50001 $address:50002}" ] || return 1
+  [ -z "$address" ] || reaches_fulcrum "$address"
 }
 
 # mempool_db_init is the only container which is expected to finish. It doesn't have a fixed name.

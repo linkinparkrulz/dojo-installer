@@ -89,7 +89,7 @@ function show_next_steps() {
   echo "Then, scan the QR code in its Pairing page with your wallet."
   echo
   if [ -n "$(get_electrum_address)" ]; then
-    echo "Other wallets, such as Sparrow, can connect to this Electrum server with SSL:"
+    echo "Other wallets, such as Sparrow, will then be able to connect to this Electrum server with SSL:"
     echo "  $(get_electrum_address):50002"
     echo
   fi

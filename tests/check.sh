@@ -41,10 +41,15 @@ function has_onion_address() { docker exec tor cat /var/lib/tor/hsv3dojo/hostnam
 function has_maintenance_tool() { docker exec nginx wget -q -O - http://127.0.0.1/admin/ 2>/dev/null | grep -qi '<html'; }
 function accepts_admin_key() { login "$(get_conf docker-node.conf NODE_ADMIN_KEY)" | grep -q access_token; }
 function rejects_default_key() { ! login myAdminKey | grep -q access_token; }
-# mempool_db_init is the only container which is expected to finish
+function has_mempool() {
+  docker exec nginx wget -q -O - http://mempool_web:8080/ 2>/dev/null | grep -qi '<html' &&
+    docker exec nginx wget -q -O - http://mempool_web:8080/api/v1/backend-info 2>/dev/null | grep -q '"version"'
+}
+
+# mempool_db_init is the only container which is expected to finish. It doesn't have a fixed name.
 function is_everything_running() {
   local containers
-  containers=$(docker ps --all --format '{{.Names}} {{.Status}}' | grep -v '^mempool_db_init Exited (0)')
+  containers=$(docker ps --all --format '{{.Names}} {{.Status}}' | grep -v '^my-dojo-mempool_db_init-1 Exited (0) ')
   [ "$(wc -l <<<"$containers")" -ge 8 ] && ! grep -qv '^[a-z_]* Up ' <<<"$containers"
 }
 
@@ -55,6 +60,9 @@ check "bitcoind is downloading blocks" has_blocks
 check "the maintenance tool is served" has_maintenance_tool
 check "the generated admin key is accepted" accepts_admin_key
 check "the default admin key is rejected" rejects_default_key
+if [ "${TEST_EXPLORER:-}" = "mempool" ]; then
+  check "the Mempool explorer is served" has_mempool
+fi
 check "all containers are running" is_everything_running
 
 docker ps --all --format 'table {{.Names}}\t{{.Status}}'

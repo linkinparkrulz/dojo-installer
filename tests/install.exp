@@ -1,0 +1,118 @@
+#! /usr/bin/env expect
+
+# Go through the installer's screens and install Dojo on testnet.
+# Warning: this installs Docker (if missing) and Dojo on this machine.
+#
+# Optional environment variables:
+#   TEST_DRIVE     mount point of the drive to select
+#   TEST_EXPLORER  set it to "mempool" to install that block explorer
+#   TEST_ELECTRUM  set it to "network" to accept connections to Fulcrum from the local network
+#
+# Exits with code 3 if the user was added to the docker group, as the installer has to be run again in a new session.
+
+set env(TERM) xterm
+set env(LC_ALL) C.UTF-8
+set stty_init "rows 40 columns 100"
+set installer [file join [file dirname [file normalize [info script]]] .. install.sh]
+set drive [expr {[info exists env(TEST_DRIVE)] ? $env(TEST_DRIVE) : ""}]
+set explorer [expr {[info exists env(TEST_EXPLORER)] ? $env(TEST_EXPLORER) : ""}]
+
+set electrum [expr {[info exists env(TEST_ELECTRUM)] ? $env(TEST_ELECTRUM) : ""}]
+
+set down "\033OB"
+set tab "\t"
+
+proc fail {reason} {
+  puts "\n\nTEST FAILED: $reason"
+  exit 1
+}
+
+proc press {args} {
+  sleep 1
+  foreach key $args {
+    send -- $key
+    sleep 0.3
+  }
+}
+
+# Wait for a screen with the given title, press the given keys and then Enter
+proc screen {title args} {
+  expect {
+    "┤ $title ├" {}
+    timeout { fail "the '$title' screen wasn't displayed" }
+    eof { fail "the installer exited before the '$title' screen" }
+  }
+  press {*}$args "\r"
+}
+
+# whiptail may have to be installed before the first screen
+set timeout 180
+spawn $installer
+screen "DOJO INSTALLER v*"
+set timeout 30
+screen "Dojo Installer"
+screen "PayNym Setup"
+screen "Express Install" $tab
+screen "Main Menu"
+screen "Network" $down
+if {$explorer eq "mempool"} {
+  screen "Main Menu" $down $down $down
+  screen "Block Explorer" $down
+}
+if {$electrum eq "network"} {
+  screen "Main Menu" $down $down $down $down
+  screen "Electrum Server" $down $down
+}
+screen "Main Menu" $down $down $down $down $down $down
+screen "Confirm Installation"
+
+# These screens depend on the machine
+set timeout 900
+set drive_selected 0
+expect {
+  "┤ Clock ├" { press "\r"; exp_continue }
+  "┤ Clock Not Synchronized ├" { press $tab "\r"; exp_continue }
+  "┤ Missing Dependencies ├" { press "\r"; exp_continue }
+  "┤ Docker Permissions ├" {
+    press "\r"
+    screen "Docker Permissions"
+    expect eof
+    exit 3
+  }
+  "┤ Storage ├" {
+    if {$drive ne ""} {
+      expect -re "(\\d+) +$drive \\(" {} timeout { fail "$drive isn't in the list" }
+      press {*}[lrepeat [expr {$expect_out(1,string) - 1}] $down]
+      set drive_selected 1
+    }
+    press "\r"
+    expect {
+      "Docker couldn't be configured" { fail "Docker couldn't be configured to use the drive" }
+      -re "┤ (Low Disk Space|Starting Installation) ├" {}
+      timeout { fail "the installer stopped after the 'Storage' screen" }
+      eof { fail "the installer exited after the 'Storage' screen" }
+    }
+    if {$expect_out(1,string) eq "Low Disk Space"} {
+      press $tab "\r"
+      screen "Starting Installation"
+    } else {
+      press "\r"
+    }
+  }
+  "┤ Low Disk Space ├" { press $tab "\r"; exp_continue }
+  "┤ Starting Installation ├" { press "\r" }
+  "┤ Docker*├" { fail "Docker isn't available" }
+  timeout { fail "the installation didn't start" }
+  eof { fail "the installer exited before the installation" }
+}
+if {$drive ne "" && !$drive_selected} { fail "the 'Storage' screen wasn't displayed" }
+
+set timeout 7200
+expect {
+  "Dojo is installed and running." {}
+  "Installation failed" { expect eof; fail "the installation failed" }
+  timeout { fail "the installation didn't finish" }
+  eof { fail "the installer exited during the installation" }
+}
+expect eof
+exit [lindex [wait] 3]

@@ -1,0 +1,9 @@
+#! /usr/bin/env bash
+
+# Used by upgrade.exp to simulate a failure at the step in TEST_BROKEN
+if [[ "$TEST_BROKEN" = "build" && "$1" = "compose" && " $* " = *" build "* ]] ||
+  [[ "$TEST_BROKEN" = "images" && "$1" = "run" ]]; then
+  echo "Simulated failure" >&2
+  exit 1
+fi
+PATH="${PATH#*broken-docker:}" exec docker "$@"

@@ -1,0 +1,57 @@
+#! /usr/bin/env expect
+
+# Go through the installer's screens and upgrade the installed Dojo, accepting everything.
+# If the argument is "build" or "images", it must fail at that step without changing the installed Dojo.
+
+set env(TERM) xterm
+set env(LC_ALL) C.UTF-8
+set stty_init "rows 40 columns 100"
+set tests [file dirname [file normalize [info script]]]
+set must_fail [expr {$argc > 0}]
+if {$must_fail} {
+  set env(TEST_BROKEN) [lindex $argv 0]
+  set env(PATH) "$tests/broken-docker:$env(PATH)"
+}
+
+proc fail {reason} {
+  puts "\n\nTEST FAILED: $reason"
+  exit 1
+}
+
+proc screen {title args} {
+  expect {
+    "┤ $title ├" {}
+    timeout { fail "the '$title' screen wasn't displayed" }
+    eof { fail "the installer exited before the '$title' screen" }
+  }
+  sleep 1
+  foreach key $args {
+    send -- $key
+    sleep 0.3
+  }
+  send "\r"
+}
+
+set timeout 30
+spawn [file join $tests .. install.sh]
+screen "DOJO INSTALLER v*"
+screen "Dojo Installer"
+screen "Upgrade"
+
+set timeout 7200
+set tab "\t"
+expect {
+  # The default answer of these screens is "No"
+  -re "┤ (Indexer|Low Disk Space) ├" { sleep 1; send $tab; sleep 0.3; send "\r"; exp_continue }
+  "┤ Default Passwords ├" { sleep 1; send "\r"; exp_continue }
+  -re "┤ (Backup|Upgrade|Docker\[^├\]*) ├" { fail "unexpected screen" }
+  "Your Dojo wasn't changed" { if {!$must_fail} { expect eof; fail "the upgrade was cancelled" } }
+  "Upgrade failed: couldn't st" { expect eof; fail "the upgrade failed" }
+  "and is running." { if {$must_fail} { fail "the upgrade should have failed" } }
+  timeout { fail "the upgrade didn't finish" }
+  eof { fail "the installer exited" }
+}
+expect eof
+set code [lindex [wait] 3]
+if {$must_fail} { exit [expr {$code == 1 ? 0 : 1}] }
+exit $code

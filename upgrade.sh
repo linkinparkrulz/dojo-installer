@@ -61,14 +61,10 @@ function get_conf() {
   sed -n "s/^$2=//p" "$1" | head -n 1
 }
 
-# Return whether the API of the installed Dojo has any of the public passwords of the templates
+# Return whether the API of the installed Dojo has any of Dojo's default passwords.
+# They can't be read from the installed templates, as users had to put their own passwords there until 1.28.
 function has_default_passwords() {
-  local file="$1/conf/docker-node.conf"
-  local key
-  for key in NODE_API_KEY NODE_ADMIN_KEY NODE_JWT_SECRET; do
-    [ "$(get_conf "$file" "$key")" = "$(get_conf "$file.tpl" "$key")" ] && return 0
-  done
-  return 1
+  grep -qxE 'NODE_API_KEY=myApiKey|NODE_ADMIN_KEY=myAdminKey|NODE_JWT_SECRET=myJwtSecret' "$1/conf/docker-node.conf"
 }
 
 # Return whether the installed Dojo uses an indexer which was removed from Dojo

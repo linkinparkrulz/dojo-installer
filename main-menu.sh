@@ -29,7 +29,7 @@ function main_menu() {
   )
 
   while true; do
-    choice=$(menubox "Main Menu" "" "${options[@]}")
+    choice=$(menubox --exit "Main Menu" "" "${options[@]}")
     choice=${choice:0:1}
 
     case "$choice" in

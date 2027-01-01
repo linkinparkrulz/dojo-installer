@@ -1,0 +1,61 @@
+#! /usr/bin/env bash
+
+# Check that the Dojo installed by install.exp is working
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../samourai-dojo/docker/my-dojo" || exit 1
+
+failures=0
+
+# Retry a check for up to 10 minutes, as the services need some time to start
+function check() {
+  local description="$1"
+  for _ in {1..60}; do
+    if "$2"; then
+      echo "OK: $description"
+      return
+    fi
+    sleep 10
+  done
+  echo "FAILED: $description"
+  failures=$((failures + 1))
+}
+
+function get_conf() {
+  grep "^$2=" "conf/$1" | cut -d '=' -f 2
+}
+
+function bitcoin_cli() {
+  docker exec bitcoind bitcoin-cli -rpcconnect=bitcoind -rpcport=28256 \
+    -rpcuser="$(get_conf docker-bitcoind.conf BITCOIND_RPC_USER)" \
+    -rpcpassword="$(get_conf docker-bitcoind.conf BITCOIND_RPC_PASSWORD)" "$@" 2>/dev/null
+}
+
+function login() {
+  docker exec nginx wget -q -O - --post-data "apikey=$1" http://127.0.0.1/test/v2/auth/login 2>/dev/null
+}
+
+function is_testnet() { bitcoin_cli getblockchaininfo | grep -q '"chain": "testnet4"'; }
+function has_peers() { [ "$(bitcoin_cli getconnectioncount)" -gt 0 ] 2>/dev/null; }
+function has_blocks() { [ "$(bitcoin_cli getblockcount)" -gt 0 ] 2>/dev/null; }
+function has_onion_address() { docker exec tor cat /var/lib/tor/hsv3dojo/hostname 2>/dev/null | grep -q '\.onion$'; }
+function has_maintenance_tool() { docker exec nginx wget -q -O - http://127.0.0.1/admin/ 2>/dev/null | grep -qi '<html'; }
+function accepts_admin_key() { login "$(get_conf docker-node.conf NODE_ADMIN_KEY)" | grep -q access_token; }
+function rejects_default_key() { ! login myAdminKey | grep -q access_token; }
+function is_everything_running() {
+  local containers
+  containers=$(docker ps --all --format '{{.Names}} {{.State}}')
+  [ "$(wc -l <<<"$containers")" -ge 8 ] && ! grep -qv ' running$' <<<"$containers"
+}
+
+check "bitcoind is running on testnet" is_testnet
+check "the onion address was created" has_onion_address
+check "bitcoind has peers" has_peers
+check "bitcoind is downloading blocks" has_blocks
+check "the maintenance tool is served" has_maintenance_tool
+check "the generated admin key is accepted" accepts_admin_key
+check "the default admin key is rejected" rejects_default_key
+check "all containers are running" is_everything_running
+
+docker ps --all --format 'table {{.Names}}\t{{.Status}}'
+docker ps --all --quiet | xargs docker inspect --format '{{.Name}} restarted {{.RestartCount}} times'
+exit "$failures"

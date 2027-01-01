@@ -1,0 +1,46 @@
+name: Test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -x -e SC1091,SC2317 install.sh tests/check.sh
+
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Remove Docker, to let the installer install it
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y expect whiptail
+          sudo apt-get purge -y 'docker-*' containerd.io
+          sudo rm -rf /var/lib/docker /usr/libexec/docker /usr/local/lib/docker /etc/apt/sources.list.d/docker* ~/.docker
+          hash -r
+          ! command -v docker
+
+      - name: Install Dojo on testnet
+        run: tests/install.exp
+
+      - name: Check Dojo
+        run: tests/check.sh
+
+      - name: Show logs
+        if: failure()
+        run: |
+          df -h /
+          docker ps --all || true
+          for container in $(docker ps --all --format '{{.Names}}'); do
+            echo "::group::$container"
+            docker logs --tail 60 "$container" 2>&1
+            echo "::endgroup::"
+          done

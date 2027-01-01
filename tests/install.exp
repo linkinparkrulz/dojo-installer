@@ -1,0 +1,64 @@
+#! /usr/bin/env expect
+
+# Go through the installer's screens and install Dojo on testnet with the default settings.
+# Warning: this installs Docker (if missing) and Dojo on this machine.
+
+set env(TERM) xterm
+set env(LC_ALL) C.UTF-8
+set stty_init "rows 40 columns 100"
+set installer [file join [file dirname [file normalize [info script]]] .. install.sh]
+
+set down "\033OB"
+set tab "\t"
+
+proc fail {reason} {
+  puts "\n\nTEST FAILED: $reason"
+  exit 1
+}
+
+# Wait for a screen with the given title, and press the given keys
+proc screen {title args} {
+  expect {
+    "┤ $title ├" {}
+    timeout { fail "the '$title' screen wasn't displayed" }
+    eof { fail "the installer exited before the '$title' screen" }
+  }
+  sleep 1
+  foreach key $args {
+    send -- $key
+    sleep 0.3
+  }
+  send "\r"
+}
+
+set timeout 30
+spawn $installer
+screen "DOJO INSTALLER v1.30.0"
+screen "Dojo Installer"
+screen "PayNym Setup"
+screen "Express Install" $tab
+screen "Main Menu"
+screen "Network" $down
+screen "Main Menu" $down $down $down $down $down
+screen "Confirm Installation"
+
+# These screens depend on the machine
+set timeout 900
+expect {
+  "┤ Missing Dependencies ├" { sleep 1; send "\r"; exp_continue }
+  "┤ Low Disk Space ├" { sleep 1; send "\t\r"; exp_continue }
+  "┤ Starting Installation ├" { sleep 1; send "\r" }
+  "┤ Docker*├" { fail "Docker isn't available" }
+  timeout { fail "the installation didn't start" }
+  eof { fail "the installer exited before the installation" }
+}
+
+set timeout 7200
+expect {
+  "Dojo is installed and running." {}
+  "Installation failed" { expect eof; fail "the installation failed" }
+  timeout { fail "the installation didn't finish" }
+  eof { fail "the installer exited during the installation" }
+}
+expect eof
+exit [lindex [wait] 3]

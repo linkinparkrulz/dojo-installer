@@ -46,9 +46,10 @@ function list_drives() {
 }
 
 function restart_docker() {
-  run_as_root systemctl daemon-reload &&
-    run_as_root systemctl reset-failed docker.service &&
-    run_as_root systemctl restart docker.service
+  run_as_root systemctl daemon-reload
+  # Docker can't be restarted after several failures in a row. This returns an error if there's nothing to reset.
+  run_as_root systemctl reset-failed docker.service 2>/dev/null
+  run_as_root systemctl restart docker.service
 }
 
 # Make Docker store its data in the given drive
@@ -56,7 +57,9 @@ function move_docker() {
   local mount_point="$1"
   local directory="$mount_point/dojo-docker"
 
-  # Without the mount requirement, Docker would start with no data if the drive failed to mount
+  # Without the mount requirement, Docker would start with no data if the drive failed to mount.
+  # It also makes this fail if the drive depends on another entry of /etc/fstab which is broken (such as its parent
+  # directory), which is intended: the drive is mounted now, but it wouldn't be after a reboot.
   run_as_root mkdir -p "$directory" "$(dirname "$DOCKER_CONFIG_FILE")" "$(dirname "$DOCKER_MOUNT_FILE")" &&
     echo "{ \"data-root\": \"$directory\" }" | run_as_root tee "$DOCKER_CONFIG_FILE" >/dev/null &&
     printf '[Unit]\nRequiresMountsFor=%s\n' "$mount_point" | run_as_root tee "$DOCKER_MOUNT_FILE" >/dev/null &&
@@ -92,7 +95,7 @@ function choose_storage() {
 
   local location="${locations[choice - 1]}"
   if [ "$choice" -ne 1 ] && ! move_docker "$location"; then
-    msgbox "Storage" "Docker couldn't be configured to use $location.\n\nIts previous configuration was restored. See the messages in the terminal."
+    msgbox "Storage" "Docker couldn't be configured to use $location.\n\nIts previous configuration was restored. Check that /etc/fstab has no broken entries, as they could prevent the drive from being mounted on the next boot."
     return 1
   fi
   storage_chosen="yes"

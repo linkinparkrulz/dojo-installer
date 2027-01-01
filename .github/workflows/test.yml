@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 150
     env:
       BUILDKIT_PROGRESS: plain
-      TEST_DRIVE: /mnt/dojo
+      TEST_DRIVE: /srv/dojo
       TEST_EXPLORER: ${{ matrix.explorer }}
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +41,10 @@ jobs:
           hash -r
           ! command -v docker
 
+      # Not in /mnt, as Docker failed to start there. The runners may have a broken entry for it in /etc/fstab.
       - name: Create a drive
         run: |
+          cat /etc/fstab
           sudo truncate -s 150G /drive.img
           sudo mkfs.ext4 -q /drive.img
           sudo mkdir -p "$TEST_DRIVE"

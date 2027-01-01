@@ -77,7 +77,18 @@ expect {
       set drive_selected 1
     }
     press "\r"
-    exp_continue
+    expect {
+      "Docker couldn't be configured" { fail "Docker couldn't be configured to use the drive" }
+      -re "┤ (Low Disk Space|Starting Installation) ├" {}
+      timeout { fail "the installer stopped after the 'Storage' screen" }
+      eof { fail "the installer exited after the 'Storage' screen" }
+    }
+    if {$expect_out(1,string) eq "Low Disk Space"} {
+      press $tab "\r"
+      screen "Starting Installation"
+    } else {
+      press "\r"
+    }
   }
   "┤ Low Disk Space ├" { press $tab "\r"; exp_continue }
   "┤ Starting Installation ├" { press "\r" }

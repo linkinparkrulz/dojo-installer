@@ -18,6 +18,13 @@ git clone --quiet --depth 1 --branch "v$version" https://github.com/Dojo-Open-So
 cd "$directory/docker/my-dojo"
 sed -i -e "s|archive/refs/heads/main.tar.gz|archive/$keys.tar.gz|" -e "s|guix.sigs-main/|guix.sigs-$keys/|" bitcoin/Dockerfile
 
+# The home directory of this old image isn't created anymore by the current version of its base image
+if [ -f indexer/Dockerfile ]; then
+  # shellcheck disable=SC2016
+  sed -i 's|mkdir "$INDEXER_HOME/|install -d -o indexer -g indexer "$INDEXER_HOME" "$INDEXER_HOME/|' indexer/Dockerfile
+  grep -q 'install -d' indexer/Dockerfile
+fi
+
 for template in conf/*.conf.tpl; do
   cp "$template" "${template%.tpl}"
 done

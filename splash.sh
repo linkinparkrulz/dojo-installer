@@ -8,25 +8,33 @@ GUARD_SPLASH_INCLUDED=1
 
 source "settings.sh"
 
-# Display Dojo splash screen with logo (whiptail version)
+# Display the splash screen with a torii, the gate used as Dojo's logo
 function show_splash() {
-  local splash_text="                                                                  
-                                    ,;.                            
-                                  ,ckOk,                           
-                                .,xWMMMO:;                         
-                                ckXMMMMMMWOl.                       
-                            odxWNMMMWWNWMMMNWkdo.                   
-                        .cX                   :ko.                 
-                    .;lk;                     .'.  'Oo;.            
-              Ok0XMW0o,;.                ..        'lOWMN0kO       
-                  :MMMMMMMWNXXXXKKKKKKKKKXWNNXXNWWMMMMMMMo          
-                          lKdMMMMMMMMMMMMMMMMMMMMd                  
-                          l'kMMO   ;MMo   cMMM,o                   
-                          ;,oMM:   .MM'   ,MMW.l                   
-                          OxXMMWKKXNMMWKKXWMMM:d                   
-                          ;MM',kc'ddxMlc'dl,;dlX                   
-                                00d00KM0kdKOxkKOW                   
-                                      :MMMMMO"
+  local logo="
+                     █▀▀▀▄▄▄▄▄               ▄▄▄▄▄▀▀▀█
+                     ▀▄▄▄▄▄▄  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▄▄▄▄▄▄▀
+                        ▄▄▄▄███████████████████▄▄▄▄
+                         █████████████████████████
+                            ███     ███     ███
+                       █████████████████████████████
+                       ▀▀▀▀▀███▀▀▀▀▀▀▀▀▀▀▀▀▀███▀▀▀▀▀
+                            ███             ███
+                            ███             ███
+                            ███             ███
+                            ███             ███
+                            ███             ███
+                            ███             ███
+                          ▄▄███▄▄         ▄▄███▄▄
+                          █     █         █     █
+                          █▄▄▄▄▄█         █▄▄▄▄▄█"
 
-  whiptail --title "DOJO INSTALLER v$DOJO_VERSION" --msgbox "$splash_text" 25 80
+  # Use plain characters if the terminal can't display the blocks
+  if [ "$(locale charmap 2>/dev/null)" != "UTF-8" ]; then
+    logo=${logo//█/#}
+    logo=${logo//▀/\"}
+    logo=${logo//▄/_}
+  fi
+
+  # This has to fit in a terminal with 24 rows
+  whiptail --title "DOJO INSTALLER v$DOJO_VERSION" --msgbox "$logo" 23 80
 }

@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+# Only test the latest version of each pull request
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-24.04
@@ -45,6 +50,7 @@ jobs:
       - name: Create a drive
         run: |
           cat /etc/fstab
+          getfacl -p /opt
           sudo truncate -s 150G /drive.img
           sudo mkfs.ext4 -q /drive.img
           sudo mkdir -p "$TEST_DRIVE"
@@ -111,3 +117,48 @@ jobs:
       - name: Show logs
         if: failure()
         run: docker exec machine /home/satoshi/dojo-installer/tests/logs.sh
+
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 1.28.2
+          - version: 1.29.3
+            explorer: mempool
+    name: upgrade-from-${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      BUILDKIT_PROGRESS: plain
+      TEST_EXPLORER: ${{ matrix.explorer }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install an old version of Dojo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y expect
+          tests/old-dojo.sh ${{ matrix.version }} ~/old-dojo
+
+      - name: Fail before stopping Dojo
+        run: |
+          docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort > ~/before/containers
+          for step in build images; do
+            tests/upgrade.exp $step
+            docker ps --no-trunc --format '{{.ID}} {{.Image}}' | sort | diff ~/before/containers -
+            echo "OK: Dojo wasn't changed after failing at: $step"
+          done
+
+      - name: Upgrade Dojo
+        run: tests/upgrade.exp
+
+      - name: Check Dojo
+        run: tests/check.sh
+
+      - name: Check that the data and settings were kept
+        run: tests/upgraded.sh ${{ matrix.version }} ~/old-dojo
+
+      - name: Show logs
+        if: failure()
+        run: sudo tests/logs.sh

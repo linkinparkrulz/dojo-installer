@@ -2,7 +2,7 @@
 
 # Check that the Dojo installed by install.exp is working
 
-cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../samourai-dojo/docker/my-dojo" || exit 1
+cd /opt/dojo/samourai-dojo/docker/my-dojo || exit 1
 
 failures=0
 

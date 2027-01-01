@@ -10,7 +10,12 @@ source "util.sh"
 
 # Version of the samourai-dojo submodule
 DOJO_VERSION="1.30.0"
-MY_DOJO_DIR="$PWD/samourai-dojo/docker/my-dojo"
+
+# Dojo is installed here, and not in the installer's directory, as that one could be deleted by mistake
+DOJO_HOME="/opt/dojo"
+DOJO_DIR="$DOJO_HOME/samourai-dojo"
+DOJO_STAGING_DIR="$DOJO_HOME/new"
+MY_DOJO_DIR="$DOJO_DIR/docker/my-dojo"
 
 declare -A settings=(
   [network]="mainnet"

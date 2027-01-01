@@ -6,6 +6,10 @@ fi
 
 GUARD_UTIL_INCLUDED=1
 
+# The boxes have to fit in a terminal with 80 columns and 24 rows
+BOX_WIDTH=80
+MAX_BOX_HEIGHT=23
+
 source "system.sh"
 
 # Return the argument number without leading zeros
@@ -44,16 +48,14 @@ function get_recommended_dbcache() {
   echo "$dbcache"
 }
 
-# Calculate height of box based on the number of lines in the message
+# Count the lines of a message displayed in a box, including the ones which are wrapped
+function count_lines() {
+  # There are 2 columns on each side of the text
+  fold -s -w $((BOX_WIDTH - 4)) <<<"${1//\\n/$'\n'}" | wc -l
+}
+
+# Calculate the height of a box, given the lines of its content and the ones used by its border, margins and buttons
 function calc_box_height() {
-  # local message=${1:-""}
-  # local option_count=${2:-0}
-
-  # local lines
-  # lines=$(echo "$message" | grep -o '\\n' | wc -l)
-  # lines=$((lines + option_count))
-
-  # local height=$((lines * 3 + 5))
-  # echo "$height"
-  echo 20
+  local height=$(($1 + $2))
+  echo $((height < MAX_BOX_HEIGHT ? height : MAX_BOX_HEIGHT))
 }

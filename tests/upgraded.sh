@@ -27,7 +27,8 @@ function get_height() {
   docker exec bitcoind sh -c 'bitcoin-cli -rpcconnect=bitcoind -rpcport="$BITCOIND_RPC_PORT" -rpcuser="$BITCOIND_RPC_USER" -rpcpassword="$BITCOIND_RPC_PASSWORD" getblockcount'
 }
 
-check "the new version is running" "docker inspect --format '{{.Config.Image}}' nodejs | grep -q ':1.30.0$'"
+latest=$(git ls-remote --tags --refs https://github.com/Dojo-Open-Source-Project/samourai-dojo.git | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+check "the latest version is running" "docker inspect --format '{{.Config.Image}}' nodejs | grep -qxF 'samouraiwallet/dojo-nodejs:${latest#v}'"
 check "it runs from /opt/dojo" "docker inspect --format '{{index .Config.Labels \"com.docker.compose.project.working_dir\"}}' db | grep -qx /opt/dojo/samourai-dojo/docker/my-dojo"
 check "the volumes weren't replaced" "docker volume inspect --format '{{.CreatedAt}}' my-dojo_data-bitcoind my-dojo_data-mysql my-dojo_data-tor | cmp -s - ~/before/volumes"
 check "the blocks were kept" "[ \$(get_height) -ge \$(cat ~/before/height) ]"

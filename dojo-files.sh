@@ -9,19 +9,33 @@ GUARD_DOJO_FILES_INCLUDED=1
 source "settings.sh"
 source "system.sh"
 
-# Dojo's build verifies Bitcoin Core's signatures with the latest version of its builders' keys, and fails if any of them
-# is missing. That happens when a builder changes their key after the release, so use the keys from a fixed commit instead.
-# All the signatures are still verified. This commit has the keys for Bitcoin Core 32.1, used by Dojo 1.30.0.
-BITCOIN_BUILDER_KEYS_COMMIT="66a61b7eea6236fd3d38ee76cde3216771c8233c"
+DOJO_REPOSITORY="https://github.com/Dojo-Open-Source-Project/samourai-dojo.git"
 
-function pin_bitcoin_builder_keys() {
-  local file="$1"
+# Find the latest release of Dojo, which is the one that will be installed
+function find_latest_dojo() {
+  echo "Looking for the latest version of Dojo..."
 
-  sed -i \
-    -e "s|/guix.sigs/archive/refs/heads/main.tar.gz|/guix.sigs/archive/$BITCOIN_BUILDER_KEYS_COMMIT.tar.gz|" \
-    -e "s|guix.sigs-main/|guix.sigs-$BITCOIN_BUILDER_KEYS_COMMIT/|" "$file"
+  local tags
+  tags=$(GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --tags --refs "$DOJO_REPOSITORY" "v*") || return 1
+  DOJO_VERSION=$(sed -nE 's|.*\srefs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' <<<"$tags" | sort -V | tail -n 1)
+  [ -n "$DOJO_VERSION" ]
+}
 
-  [ "$(grep -c "$BITCOIN_BUILDER_KEYS_COMMIT" "$file")" -eq 2 ]
+# Return whether the downloaded release was signed by Dojo's developers.
+# Their key has the fingerprint published in https://dojo-osp.org/pgp: E53AD419B242822F19E23C6D3033D463D6E544F6
+function verify_dojo() {
+  if ! is_installed gpg; then
+    run_as_root apt-get update && run_as_root apt-get install -y gpg || return 1
+  fi
+
+  # Use a temporary keyring, which only has that key
+  local keyring result=1
+  keyring=$(mktemp -d) || return 1
+  gpg --homedir "$keyring" --batch --quiet --import dojocoder.asc &&
+    GNUPGHOME="$keyring" git -C "$DOJO_STAGING_DIR" -c gpg.program=gpg verify-tag "v$DOJO_VERSION" &&
+    result=0
+  rm -rf "$keyring"
+  return "$result"
 }
 
 # Remove the access control list (extra permissions) of a directory, which can be inherited from its parent directory.
@@ -60,29 +74,20 @@ function create_backup_dir() {
   mkdir "$directory" && echo "$directory"
 }
 
-# Put the version of Dojo which the installer was made for in $DOJO_STAGING_DIR.
-# The files of the submodule aren't used directly or modified, as previous versions of the installer ran Dojo from there.
+# Put the latest release of Dojo in $DOJO_STAGING_DIR
 function download_dojo() {
   echo "Downloading Dojo v$DOJO_VERSION..."
 
-  local commit
-  commit=$(git rev-parse --verify --quiet HEAD:samourai-dojo) || return 1
-
-  if [ ! -e samourai-dojo/.git ]; then
-    git submodule update --init samourai-dojo || return 1
-  fi
-  if ! git -C samourai-dojo cat-file -e "$commit^{commit}" 2>/dev/null; then
-    git -C samourai-dojo fetch --depth 1 origin "$commit" || return 1
-  fi
-
   rm -rf "$DOJO_STAGING_DIR"
-  mkdir "$DOJO_STAGING_DIR" || return 1
-  (
-    set -o pipefail
-    git -C samourai-dojo archive "$commit" | tar -x -C "$DOJO_STAGING_DIR"
-  ) &&
-    grep -qx "DOJO_VERSION_TAG=$DOJO_VERSION" "$DOJO_STAGING_DIR/docker/my-dojo/.env" &&
-    pin_bitcoin_builder_keys "$DOJO_STAGING_DIR/docker/my-dojo/bitcoin/Dockerfile"
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "v$DOJO_VERSION" "$DOJO_REPOSITORY" "$DOJO_STAGING_DIR" || return 1
+
+  # The version is part of the signed files, so this also makes sure that it isn't another release with a different name
+  if ! verify_dojo || ! grep -qx "DOJO_VERSION_TAG=$DOJO_VERSION" "$DOJO_STAGING_DIR/docker/my-dojo/.env"; then
+    echo "The download isn't a release signed by Dojo's developers, so it won't be used" >&2
+    rm -rf "$DOJO_STAGING_DIR"
+    return 1
+  fi
+  rm -rf "$DOJO_STAGING_DIR/.git"
 }
 
 # Move the files from $DOJO_STAGING_DIR to their final location. The existing ones, if any, are kept in the backups.

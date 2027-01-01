@@ -1,4 +1,0 @@
-[submodule "samourai-dojo"]
-	path = samourai-dojo
-	url = https://github.com/Dojo-Open-Source-Project/samourai-dojo.git
-	shallow = true

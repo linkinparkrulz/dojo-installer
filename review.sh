@@ -102,6 +102,8 @@ function show_next_steps() {
   echo "  ./dojo.sh onion           # show the addresses of Dojo, the block explorer and the Electrum server"
   echo "  ./dojo.sh stop            # always do this before turning off the machine, to not damage the data"
   echo "  ./dojo.sh start"
+  echo
+  echo "To upgrade Dojo when there's a new version, run the installer again."
 }
 
 function installation_failed() {
@@ -121,7 +123,7 @@ function install_dojo() {
   fi
 
   create_dojo_home || installation_failed "couldn't create $DOJO_HOME"
-  download_dojo || installation_failed "couldn't download Dojo (the installer itself must be downloaded with git clone)"
+  download_dojo || installation_failed "couldn't download Dojo"
   deploy_dojo || installation_failed "couldn't move Dojo to $DOJO_DIR"
   write_config_files || installation_failed "couldn't write the config files"
 

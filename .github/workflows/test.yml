@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: shellcheck -x -e SC1091,SC2317 install.sh tests/*.sh
+      - run: tests/download.sh
 
   ubuntu:
     strategy:

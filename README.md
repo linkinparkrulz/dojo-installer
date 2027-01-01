@@ -20,10 +20,10 @@ Requirements:
 - A 2 TB SSD is recommended, with at least 1.2 TB available. It can be a separate drive, which must be formatted,
   mounted and listed in `/etc/fstab` before running the installer.
 
-The installer downloads Dojo and Docker directly, not through Tor.
+The installer downloads the latest release of Dojo, and Docker if it's missing, directly, not through Tor.
 
 Dojo is installed in `/opt/dojo`. Keep this directory, as `/opt/dojo/samourai-dojo/docker/my-dojo/conf` contains the
-configuration and passwords of your Dojo. The installer's own directory isn't needed afterwards.
+configuration and passwords of your Dojo. The installer's own directory is only needed to upgrade.
 
 ## After installing
 
@@ -44,7 +44,8 @@ Always run `./dojo.sh stop` before turning off the computer, as its data could b
 
 ## Upgrade
 
-Get the latest version of the installer and run it. It finds the installed Dojo (version 1.28.0 or later), even if it
+Run the installer again. It always gets the latest release of Dojo, after verifying that it was signed by its developers,
+so the installer itself doesn't have to be updated. It finds the installed Dojo (version 1.28.0 or later), even if it
 wasn't installed with this installer, and offers to upgrade it:
 
 - The blockchain, database, onion addresses and settings are kept. Changes made to Dojo's own files aren't.

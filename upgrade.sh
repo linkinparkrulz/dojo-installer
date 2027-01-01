@@ -228,7 +228,7 @@ function upgrade_dojo() {
     return 1
   fi
   if is_older "$DOJO_VERSION" "$version"; then
-    msgbox "Upgrade" "Your Dojo (version $version) is newer than the one in this installer ($DOJO_VERSION).\n\nGet the latest version of the installer to upgrade it."
+    msgbox "Upgrade" "Your Dojo (version $version) is newer than the latest release ($DOJO_VERSION), so there's nothing to upgrade."
     return 1
   fi
 
@@ -264,7 +264,7 @@ function upgrade_dojo() {
 
   local node_conf="$DOJO_STAGING_DIR/docker/my-dojo/conf/docker-node.conf"
   local indexer_conf="$DOJO_STAGING_DIR/docker/my-dojo/conf/docker-indexer.conf"
-  download_dojo || upgrade_cancelled "couldn't download Dojo (the installer itself must be downloaded with git clone)"
+  download_dojo || upgrade_cancelled "couldn't download Dojo"
   migrate_config "$directory" || upgrade_cancelled "couldn't copy the settings"
   if [ -n "$new_indexer" ]; then
     set_conf "$indexer_conf" INDEXER_TYPE fulcrum &&

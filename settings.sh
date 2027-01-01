@@ -8,8 +8,8 @@ GUARD_SETTINGS_INCLUDED=1
 
 source "util.sh"
 
-# Version of the samourai-dojo submodule
-DOJO_VERSION="1.30.0"
+# Version of Dojo to install, set by find_latest_dojo
+DOJO_VERSION=""
 
 # Dojo is installed here, and not in the installer's directory, as that one could be deleted by mistake
 DOJO_HOME="/opt/dojo"

@@ -11,6 +11,7 @@ source "main-menu.sh"
 source "review.sh"
 source "upgrade.sh"
 source "welcome.sh"
+source "dojo-files.sh"
 source "paynym.sh"
 source "express-install.sh"
 
@@ -20,12 +21,17 @@ function check_environment() {
     exit 1
   fi
 
-  if ! is_installed whiptail; then
-    echo "The installer requires whiptail, which will be installed now"
-    if ! { run_as_root apt-get update && run_as_root apt-get install -y whiptail; }; then
-      echo "whiptail couldn't be installed" >&2
+  if ! is_installed whiptail || ! is_installed git; then
+    echo "The installer requires whiptail and git, which will be installed now"
+    if ! { run_as_root apt-get update && run_as_root apt-get install -y whiptail git; }; then
+      echo "whiptail and git couldn't be installed" >&2
       exit 1
     fi
+  fi
+
+  if ! find_latest_dojo; then
+    echo "The latest version of Dojo couldn't be found. Check your internet connection and run the installer again." >&2
+    exit 1
   fi
 }
 

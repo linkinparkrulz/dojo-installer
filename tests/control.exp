@@ -1,0 +1,86 @@
+#! /usr/bin/env expect
+
+# Use the control screen of the installed Dojo: display its QR codes and logs, stop it and start it again.
+# The argument is the file where the output of the terminal is saved.
+
+set env(TERM) xterm
+set env(LC_ALL) C.UTF-8
+set stty_init "rows 50 columns 100"
+set installer [file join [file dirname [file normalize [info script]]] .. install.sh]
+log_file -noappend [lindex $argv 0]
+
+proc fail {reason} {
+  puts "\n\nTEST FAILED: $reason"
+  exit 1
+}
+
+proc wait_for {text} {
+  expect {
+    $text {}
+    timeout { fail "'$text' wasn't displayed" }
+    eof { fail "the installer exited before displaying '$text'" }
+  }
+  sleep 1
+}
+
+# Wait for a screen with the given title, move down the given number of options and press Enter
+proc screen {title {downs 0}} {
+  wait_for "┤ $title ├"
+  for {set i 0} {$i < $downs} {incr i} {
+    send "\033OB"
+    sleep 0.3
+  }
+  send "\r"
+}
+
+proc go_back {title} {
+  wait_for "┤ $title ├"
+  send "\t"
+  sleep 0.3
+  send "\t"
+  sleep 0.3
+  send "\r"
+}
+
+proc show_code {position {warning ""}} {
+  screen "QR Codes" $position
+  if {$warning ne ""} { screen $warning }
+  wait_for "Press Enter to go back"
+  send "\r"
+}
+
+set timeout 60
+spawn $installer
+screen "DOJO INSTALLER*"
+screen "Dojo Control"
+
+# qrencode has to be installed
+set timeout 180
+screen "QR Codes"
+show_code 0 "Wallet Pairing"
+show_code 1
+show_code 2 "Admin Key"
+show_code 3
+show_code 4
+if {[info exists env(TEST_HATAFURI)] && $env(TEST_HATAFURI) eq "tor"} { show_code 5 }
+go_back "QR Codes"
+
+screen "Dojo Control" 2
+screen "Logs" 1
+wait_for "bitcoind"
+sleep 3
+send "\003"
+go_back "Logs"
+
+set timeout 600
+screen "Dojo Control" 5
+screen "Stop"
+wait_for "Dojo was stopped"
+if {[exec docker inspect --format {{{.State.Running}}} bitcoind db] ne "false\nfalse"} { fail "Dojo is still running" }
+send "\r"
+screen "Dojo Control" 5
+wait_for "Dojo was started"
+send "\r"
+screen "Dojo Control" 7
+expect eof
+exit [lindex [wait] 3]

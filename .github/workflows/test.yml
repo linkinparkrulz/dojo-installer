@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -x -e SC1091,SC2317 install.sh tests/*.sh
+      - run: printf '%s\0' *.sh tests/*.sh | xargs -0 -n 1 shellcheck -e SC1091,SC2015,SC2034,SC2317
       - run: tests/download.sh
 
   ubuntu:
@@ -69,6 +69,11 @@ jobs:
       - name: Check Dojo
         run: tests/check.sh
 
+      - name: Use the control screen
+        run: |
+          sudo apt-get install -y zbar-tools
+          tests/control.sh
+
       - name: Restart with and without the drive
         run: tests/drive.sh /drive.img
 
@@ -94,7 +99,7 @@ jobs:
         run: |
           docker build -t machine - <<'DOCKERFILE'
           FROM debian:${{ matrix.version }}
-          RUN apt-get update && apt-get install -y systemd systemd-sysv dbus sudo git expect iptables procps
+          RUN apt-get update && apt-get install -y systemd systemd-sysv dbus sudo git expect iptables procps python3 zbar-tools
           RUN useradd --create-home --shell /bin/bash satoshi && echo 'satoshi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/satoshi
           CMD ["/sbin/init"]
           DOCKERFILE
@@ -118,6 +123,9 @@ jobs:
 
       - name: Check Dojo
         run: docker exec --user satoshi machine /home/satoshi/dojo-installer/tests/check.sh
+
+      - name: Use the control screen
+        run: docker exec --user satoshi machine /home/satoshi/dojo-installer/tests/control.sh
 
       - name: Show logs
         if: failure()

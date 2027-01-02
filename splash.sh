@@ -36,5 +36,5 @@ function show_splash() {
   fi
 
   # This has to fit in a terminal with 24 rows
-  whiptail --title "DOJO INSTALLER v$DOJO_VERSION" --msgbox "$logo" 23 80
+  whiptail --title "DOJO INSTALLER${DOJO_VERSION:+ v$DOJO_VERSION}" --msgbox "$logo" 23 80
 }

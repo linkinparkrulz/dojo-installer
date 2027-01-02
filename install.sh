@@ -14,6 +14,7 @@ source "welcome.sh"
 source "dojo-files.sh"
 source "paynym.sh"
 source "express-install.sh"
+source "control.sh"
 
 function check_environment() {
   if [ ! -t 0 ] || [ ! -t 1 ]; then
@@ -29,7 +30,8 @@ function check_environment() {
     fi
   fi
 
-  if ! find_latest_dojo; then
+  # An installed Dojo can also be controlled without an internet connection
+  if ! find_latest_dojo && ! is_dojo_installed; then
     echo "The latest version of Dojo couldn't be found. Check your internet connection and run the installer again." >&2
     exit 1
   fi
@@ -40,12 +42,17 @@ function main() {
   setup_dark_theme
 
   show_splash
-  welcome_dialog
 
   if is_dojo_installed; then
-    upgrade_dojo
+    local directory
+    if directory=$(find_dojo_dir); then
+      control_menu "$directory"
+    fi
+    upgrade_dojo # it asks for the directory
     main_menu
   fi
+
+  welcome_dialog
 
   setup_paynym_payment_code
 

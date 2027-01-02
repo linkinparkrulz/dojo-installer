@@ -76,8 +76,10 @@ function show_next_steps() {
   echo "To see the admin key, needed to log in to the Maintenance Tool:"
   echo "  grep NODE_ADMIN_KEY $MY_DOJO_DIR/conf/docker-node.conf"
   echo
-  echo "To pair your wallet, wait until everything is green in the Status page of the Maintenance Tool."
-  echo "Then, scan the QR code in its Pairing page with your wallet."
+  echo "To control Dojo, see its progress and display QR codes for your wallet and phone, run the installer again:"
+  echo "  $PWD/install.sh"
+  echo
+  echo "To pair your wallet, wait until everything is up to date there. Then, scan its Wallet Pairing code."
   echo
   if [ -n "$(get_electrum_address)" ]; then
     echo "Other wallets, such as Sparrow, will then be able to connect to this Electrum server with SSL:"
@@ -91,14 +93,12 @@ function show_next_steps() {
   echo "Keep this directory, as it contains the configuration and passwords of your Dojo:"
   echo "  $DOJO_HOME"
   echo
-  echo "To manage Dojo:"
+  echo "Dojo can also be managed with its own script:"
   echo "  cd $MY_DOJO_DIR"
   echo "  ./dojo.sh logs bitcoind   # follow the blockchain download, Ctrl + C to exit"
   echo "  ./dojo.sh onion           # show the addresses of Dojo, the block explorer and the Electrum server"
   echo "  ./dojo.sh stop            # always do this before turning off the machine, to not damage the data"
   echo "  ./dojo.sh start"
-  echo
-  echo "To upgrade Dojo when there's a new version, run the installer again."
 }
 
 function installation_failed() {

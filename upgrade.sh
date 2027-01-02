@@ -11,6 +11,7 @@ source "settings.sh"
 source "system.sh"
 source "dependencies.sh"
 source "dojo-files.sh"
+source "hatafuri.sh"
 
 # Older versions may need additional steps, and the upgrade hasn't been tested with them
 MIN_UPGRADE_VERSION="1.28.0"
@@ -286,10 +287,19 @@ function upgrade_dojo() {
   trap - INT
 
   # From this point, the installed Dojo is changed
+  if is_hatafuri_installed; then
+    stop_hatafuri # it uses Dojo's network, which could have to be changed
+  fi
   stop_dojo "$directory" || upgrade_failed "couldn't stop Dojo" "$backup_dir"
   deploy_dojo || upgrade_failed "couldn't move the new version to $DOJO_DIR" "$backup_dir"
   run_dojo_upgrade || upgrade_failed "couldn't start the new version" "$backup_dir"
   forget_images
+
+  local hatafuri_failed=""
+  if is_hatafuri_installed; then
+    set_hatafuri "$([ "$(get_hatafuri_conf COMPOSE_PROFILES)" = "tor" ] && echo tor || echo computer)"
+    install_hatafuri || hatafuri_failed="yes"
+  fi
 
   echo
   echo "Dojo was upgraded to v$DOJO_VERSION and is running."
@@ -314,6 +324,10 @@ function upgrade_dojo() {
     echo "  ./dojo.sh upgrade-txindex"
   fi
   echo
+  if [ -n "$hatafuri_failed" ]; then
+    echo "Hatafuri couldn't be upgraded. Dojo works without it. To try again, run the installer and select Price Service."
+    echo
+  fi
   echo "The previous configuration and database were saved in:"
   echo "  $backup_dir"
   exit

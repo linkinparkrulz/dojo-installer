@@ -1,0 +1,69 @@
+# Runs Hatafuri next to Dojo. This is used instead of Hatafuri's own file, as its releases aren't signed: they can't change
+# what the containers are allowed to do in this machine.
+name: hatafuri
+
+x-restrictions: &restrictions
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "3"
+
+services:
+  hatafuri:
+    <<: *restrictions
+    image: "hatafuri:${HATAFURI_VERSION}"
+    container_name: hatafuri
+    build:
+      context: ./source
+      dockerfile: deploy/docker/Dockerfile
+    env_file: ./hatafuri.conf
+    ports:
+      - "127.0.0.1:${HATAFURI_PORT}:8090"
+    volumes:
+      - data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    networks:
+      - dojonet
+      - private
+
+  # It can't connect to Dojo, only to Hatafuri
+  hatafuri-tor:
+    <<: *restrictions
+    image: "hatafuri-tor:${HATAFURI_VERSION}"
+    container_name: hatafuri-tor
+    build:
+      context: ./source/deploy/tor
+    profiles:
+      - tor
+    depends_on:
+      - hatafuri
+    volumes:
+      - tor-keys:/var/lib/tor
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+    networks:
+      - private
+
+volumes:
+  data:
+  tor-keys:
+
+networks:
+  dojonet:
+    external: true
+    name: my-dojo_dojonet
+  private:

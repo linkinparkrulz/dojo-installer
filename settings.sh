@@ -23,6 +23,7 @@ declare -A settings=(
   [dbcache]=$(get_recommended_dbcache)
   [explorer]="btc-rpc-explorer"
   [electrum_address]=""
+  [hatafuri]="none"
   [payment_code]=""
 )
 
@@ -49,6 +50,15 @@ function set_electrum_address() {
 
 function get_electrum_address() {
   echo "${settings[electrum_address]}"
+}
+
+# Where the price of Hatafuri is available: none (it isn't installed), computer or tor
+function set_hatafuri() {
+  settings[hatafuri]="$1"
+}
+
+function get_hatafuri() {
+  echo "${settings[hatafuri]}"
 }
 
 function set_dbcache() {

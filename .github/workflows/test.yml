@@ -28,6 +28,7 @@ jobs:
             explorer: mempool
           - runner: ubuntu-24.04
             electrum: network
+            hatafuri: tor
           - runner: ubuntu-24.04-arm
     name: ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
@@ -37,6 +38,7 @@ jobs:
       TEST_DRIVE: /srv/dojo
       TEST_EXPLORER: ${{ matrix.explorer }}
       TEST_ELECTRUM: ${{ matrix.electrum }}
+      TEST_HATAFURI: ${{ matrix.hatafuri }}
     steps:
       - uses: actions/checkout@v4
 

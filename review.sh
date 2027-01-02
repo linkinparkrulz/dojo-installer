@@ -15,6 +15,7 @@ source "dependencies.sh"
 source "dojo-files.sh"
 source "upgrade.sh"
 source "electrum.sh"
+source "hatafuri.sh"
 
 function confirm_installation() {
   local payment_code
@@ -27,6 +28,7 @@ function confirm_installation() {
     "Electrum Server: Fulcrum\n"
     "Electrum Access: $(describe_electrum)\n"
     "Block Explorer: $(get_explorer)\n"
+    "Price Service: $(describe_hatafuri)\n"
     "dbcache: $(get_dbcache) MiB\n"
     "PayNym payment code: ${payment_code:-none}\n"
     "\n"
@@ -53,20 +55,9 @@ function run_dojo_install() (
   ./dojo.sh install --auto --nolog
 )
 
-# The address is created by Tor, shortly after its container starts
-function get_onion_address() {
-  local address
-  local attempt
-  for attempt in {1..30}; do
-    address=$(docker exec tor cat /var/lib/tor/hsv3dojo/hostname 2>/dev/null) && break
-    sleep 2
-  done
-  echo "$address"
-}
-
 function show_next_steps() {
   local onion_address
-  onion_address=$(get_onion_address)
+  onion_address=$(get_onion_address tor /var/lib/tor/hsv3dojo)
 
   echo
   echo "Dojo is installed and running."
@@ -91,6 +82,10 @@ function show_next_steps() {
   if [ -n "$(get_electrum_address)" ]; then
     echo "Other wallets, such as Sparrow, will then be able to connect to this Electrum server with SSL:"
     echo "  $(get_electrum_address):50002"
+    echo
+  fi
+  if is_hatafuri_installed; then
+    show_hatafuri
     echo
   fi
   echo "Keep this directory, as it contains the configuration and passwords of your Dojo:"
@@ -130,9 +125,18 @@ function install_dojo() {
   msgbox "Starting Installation" "Dojo will now be built and started.\n\nThis can take a while, and a lot of messages will be displayed.\n\nPlease wait until the installer says that it's finished."
   run_dojo_install || installation_failed "couldn't build or start Dojo"
 
+  local hatafuri_failed=""
+  if [ "$(get_hatafuri)" != "none" ]; then
+    install_hatafuri || hatafuri_failed="yes"
+  fi
+
   # Only for the user, as the addresses must not be shared
   (umask 077 && show_next_steps | tee "$INSTRUCTIONS_FILE")
   echo
   echo "These instructions were saved in $INSTRUCTIONS_FILE"
+  if [ -n "$hatafuri_failed" ]; then
+    echo
+    echo "Hatafuri couldn't be installed. Dojo works without it. To try again, run the installer and select Price Service." >&2
+  fi
   exit
 }

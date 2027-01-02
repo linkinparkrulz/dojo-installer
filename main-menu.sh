@@ -13,6 +13,7 @@ source "dbcache.sh"
 source "network.sh"
 source "explorer.sh"
 source "electrum.sh"
+source "hatafuri.sh"
 source "paynym.sh"
 source "dependencies.sh"
 
@@ -24,10 +25,11 @@ function main_menu() {
     "3 Settings" "  Adjust bitcoind settings"
     "4 Block Explorer" "  Choose block explorer"
     "5 Electrum Server" "  Choose which wallets can connect to it"
-    "6 PayNym" "  Use your PayNym to log in to the Maintenance Tool"
-    "7 Install" "  Review settings and install"
-    "8 Upgrade" "  Upgrade an existing Dojo"
-    "9 Exit" "  Exit the installer"
+    "6 Price Service" "  Calculate the price of Bitcoin with your node"
+    "7 PayNym" "  Use your PayNym to log in to the Maintenance Tool"
+    "8 Install" "  Review settings and install"
+    "9 Upgrade" "  Upgrade an existing Dojo"
+    "0 Exit" "  Exit the installer"
   )
 
   while true; do
@@ -51,15 +53,18 @@ function main_menu() {
       read_electrum
       ;;
     6)
-      setup_paynym_payment_code
+      read_hatafuri
       ;;
     7)
-      confirm_installation && install_dojo
+      setup_paynym_payment_code
       ;;
     8)
-      menu_upgrade
+      confirm_installation && install_dojo
       ;;
     9)
+      menu_upgrade
+      ;;
+    0)
       confirmbox "Exit" "Do you really want to exit the installer?" && exit
       ;;
     *)

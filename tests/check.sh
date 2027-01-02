@@ -83,11 +83,36 @@ function has_electrum_ports() {
   [ -z "$address" ] || reaches_fulcrum "$address"
 }
 
+# Hatafuri only calculates prices on mainnet, so this checks that it's connected to bitcoind and says it's on testnet
+function has_price_service() {
+  curl -s --max-time 10 http://127.0.0.1:8090/price.json | grep -q '"wrong_chain:testnet4"'
+}
+
+function has_price_service_in_tor() {
+  local address
+  address=$(docker exec hatafuri-tor cat /var/lib/tor/hatafuri/hostname) || return 1
+  curl -s --max-time 60 --socks5-hostname 172.28.1.4:9050 "http://$address/price.json" | grep -q '"wrong_chain:testnet4"'
+}
+
+function has_no_price_service() { ! docker inspect hatafuri >/dev/null 2>&1; }
+
+function hatafuri_cli() {
+  docker exec bitcoind bitcoin-cli -rpcconnect=bitcoind -rpcport=28256 -rpcuser=hatafuri \
+    -rpcpassword="$(sed -n 's/^BITCOIND_RPC_PASSWORD=//p' /opt/dojo/hatafuri/hatafuri.conf)" "$@" 2>&1
+}
+
+function has_restricted_login() {
+  hatafuri_cli getblockcount | grep -qE '^[0-9]+$' && hatafuri_cli getpeerinfo | grep -q 'HTTP error 403'
+}
+
+# Dojo's login uses methods which Hatafuri's can't
+function has_dojo_login() { bitcoin_cli getpeerinfo | grep -q '^\['; }
+
 # mempool_db_init is the only container which is expected to finish. It doesn't have a fixed name.
 function is_everything_running() {
   local containers
   containers=$(docker ps --all --format '{{.Names}} {{.Status}}' | grep -v '^my-dojo-mempool_db_init-1 Exited (0) ')
-  [ "$(wc -l <<<"$containers")" -ge 8 ] && ! grep -qv '^[a-z_]* Up ' <<<"$containers"
+  [ "$(wc -l <<<"$containers")" -ge 8 ] && ! grep -qv '^[a-z_-]* Up ' <<<"$containers"
 }
 
 check "bitcoind is running on testnet" is_testnet
@@ -103,6 +128,14 @@ if [ "${TEST_EXPLORER:-}" = "mempool" ]; then
   check "the Mempool explorer is served" has_mempool
 fi
 check "the Electrum server is only available where it was selected" has_electrum_ports
+check "Dojo isn't restricted in bitcoind" has_dojo_login
+if [ "${TEST_HATAFURI:-}" = "tor" ]; then
+  check "the price service is connected to bitcoind" has_price_service
+  check "the price service can only read from bitcoind" has_restricted_login
+  check "the price service is available through Tor" has_price_service_in_tor 20
+else
+  check "the price service isn't installed" has_no_price_service
+fi
 check "all containers are running" is_everything_running
 
 docker ps --all --format 'table {{.Names}}\t{{.Status}}'

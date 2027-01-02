@@ -65,6 +65,9 @@ wasn't installed with this installer, and offers to upgrade it:
 - **Wallets such as Sparrow** can always connect to the Electrum server through Tor. To also connect without it, select
   this computer or your home network in the "Electrum Server" option of the installer.
 
+- **Price service**: [Hatafuri](https://github.com/hatafuri/hatafuri) calculates the price of Bitcoin in USD from the
+  blocks of your own node. See below.
+
 These ones aren't available in the installer, but can be set up after installing Dojo. Use
 `/opt/dojo/samourai-dojo/docker/my-dojo` where Dojo's documentation mentions its `docker/my-dojo` directory.
 
@@ -74,3 +77,26 @@ These ones aren't available in the installer, but can be set up after installing
   to avoid downloading the blockchain
 - [Turning off Soroban or its public announcement](https://dojo-osp.org/advanced/explorer-api-soroban-options/), which
   Dojo turns on by default
+
+## Price service
+
+The "Price Service" option of the installer adds Hatafuri to a new or existing Dojo, or removes it. It isn't part of
+Dojo, and wallets have to support it. Apps can get the price, as JSON, from:
+
+- `http://127.0.0.1:8090/price.json` in the same computer
+- `http://<address>.onion/price.json` through Tor, if selected. The installer displays the address, which isn't the one of
+  your Dojo. Anyone who knows it can see the price, but nothing else. To see it again:
+
+  ```bash
+  docker exec hatafuri-tor cat /var/lib/tor/hatafuri/hostname
+  ```
+
+It's the average of about 24 hours, and not the current price. Apps should only use it if `health` is `ok` and `stale` is
+`false`. There is no price until the blockchain is downloaded, or on testnet.
+
+The installer gets its latest release, and upgrades it when upgrading Dojo. As the releases aren't signed by its
+developer, Hatafuri is restricted: it runs without privileges in its own container, and its login in Bitcoin Core can only
+read blocks. It's installed in `/opt/dojo/hatafuri`.
+
+If you set up Hatafuri by yourself, also add `rpcwhitelistdefault=0` to `bitcoin.conf`. Otherwise, its `rpcwhitelist`
+option prevents Dojo from using Bitcoin Core.

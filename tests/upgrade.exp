@@ -35,7 +35,8 @@ proc screen {title args} {
 set timeout 30
 spawn [file join $tests .. install.sh]
 screen "DOJO INSTALLER v*"
-screen "Dojo Installer"
+set down "\033OB"
+screen "Dojo Control" $down $down $down $down
 screen "Upgrade"
 
 set timeout 7200

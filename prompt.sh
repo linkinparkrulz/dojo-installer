@@ -78,6 +78,12 @@ function msgbox() {
   whiptail --title "$title" --msgbox "$message" "$height" "$BOX_WIDTH" 3>&1 1>&2 2>&3
 }
 
+# Let the user read the messages of a command before displaying another box
+function pause() {
+  echo
+  read -rp "Press Enter to go back"
+}
+
 # Ask a yes/no question. "Yes" is preselected, unless --default-no is the first argument.
 function confirmbox() {
   local default_option=()

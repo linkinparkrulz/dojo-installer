@@ -23,14 +23,24 @@ Requirements:
 The installer downloads the latest release of Dojo, and Docker if it's missing, directly, not through Tor.
 
 Dojo is installed in `/opt/dojo`. Keep this directory, as `/opt/dojo/samourai-dojo/docker/my-dojo/conf` contains the
-configuration and passwords of your Dojo. The installer's own directory is only needed to upgrade.
+configuration and passwords of your Dojo. The installer's own directory is only needed to control and upgrade it.
 
 ## After installing
 
 Dojo keeps running in the background, and starts by itself when the computer is turned on. The installer displays how to
 open its Maintenance Tool and pair your wallet, and saves these instructions in `/opt/dojo/instructions.txt`.
 
-Dojo is managed with its own script, for example:
+## Controlling Dojo
+
+Once Dojo is installed, running the installer again displays its control screen. It can also be used through SSH. It has:
+
+- The status of Dojo, including the progress of the blockchain download
+- QR codes to pair your wallet, open the Maintenance Tool on your phone (with Tor Browser), log in to it, and connect to
+  the block explorer, the Electrum server and the price service. Except the last one, don't share them: the ones for
+  pairing and logging in contain the keys of your Dojo. The biggest one needs a window with about 37 rows.
+- The logs, and options to stop, start, restart and upgrade Dojo, and to add or remove the price service
+
+Other settings can't be changed there yet. Dojo can also be managed with its own script, for example:
 
 ```bash
 cd /opt/dojo/samourai-dojo/docker/my-dojo
@@ -40,11 +50,11 @@ cd /opt/dojo/samourai-dojo/docker/my-dojo
 ./dojo.sh onion
 ```
 
-Always run `./dojo.sh stop` before turning off the computer, as its data could be damaged otherwise.
+Always select Stop, or run `./dojo.sh stop`, before turning off the computer, as its data could be damaged otherwise.
 
 ## Upgrade
 
-Run the installer again. It always gets the latest release of Dojo, after verifying that it was signed by its developers,
+Run the installer again and select Upgrade. It always gets the latest release of Dojo, after verifying that it was signed by its developers,
 so the installer itself doesn't have to be updated. It finds the installed Dojo (version 1.28.0 or later), even if it
 wasn't installed with this installer, and offers to upgrade it:
 
@@ -80,16 +90,12 @@ These ones aren't available in the installer, but can be set up after installing
 
 ## Price service
 
-The "Price Service" option of the installer adds Hatafuri to a new or existing Dojo, or removes it. It isn't part of
+The "Price Service" option of the installer, and of its control screen, adds Hatafuri to a new or existing Dojo, or removes it. It isn't part of
 Dojo, and wallets have to support it. Apps can get the price, as JSON, from:
 
 - `http://127.0.0.1:8090/price.json` in the same computer
-- `http://<address>.onion/price.json` through Tor, if selected. The installer displays the address, which isn't the one of
-  your Dojo. Anyone who knows it can see the price, but nothing else. To see it again:
-
-  ```bash
-  docker exec hatafuri-tor cat /var/lib/tor/hatafuri/hostname
-  ```
+- `http://<address>.onion/price.json` through Tor, if selected. The address, which isn't the one of your Dojo, is in the
+  QR codes of the control screen. Anyone who knows it can see the price, but nothing else.
 
 It's the average of about 24 hours, and not the current price. Apps should only use it if `health` is `ok` and `stale` is
 `false`. There is no price until the blockchain is downloaded, or on testnet.
